@@ -72,16 +72,16 @@ export const ghRow = (kind, raw) => {
 };
 
 // Each reviewer's last verdict; a comment or a pending review is not one.
-const lastVerdicts = (reviews) => {
+export const lastVerdicts = (reviews) => {
   const last = new Map();
   const sorted = reviews.filter((r) => r.state !== "COMMENTED" && r.state !== "PENDING")
     .sort((a, b) => (a.submittedAt ?? "").localeCompare(b.submittedAt ?? ""));
   for (const r of sorted) last.set(r.author?.login ?? "", r.state);
-  return [...last.values()];
+  return last;
 };
 
 export const myPrMeta = (reviews) => {
-  const verdicts = lastVerdicts(reviews);
+  const verdicts = [...lastVerdicts(reviews).values()];
   if (verdicts.includes("CHANGES_REQUESTED")) return "Changements demandés";
   const approvals = verdicts.filter((v) => v === "APPROVED").length;
   return approvals >= APPROVALS_FOR_QA ? "Prête pour la QA" : `${approvals}/${APPROVALS_FOR_QA}`;

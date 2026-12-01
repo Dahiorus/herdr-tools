@@ -2,10 +2,7 @@
 import { exec } from "herdr";
 import { firstLine } from "./start.js";
 
-// gh with the token of the project profile's account. The token goes through the environment,
-// never argv (readable in /proc). shortcut: ~/.claude only, not $CLAUDE_CONFIG_DIR.
-const GH_AS = 'GH_TOKEN=$(gh auth token -u "$1") || exit; shift; export GH_TOKEN; exec gh "$@"';
-export const ghCommand = (account, args) => (account ? ["sh", ["-c", GH_AS, "sh", account, ...args]] : ["gh", args]);
+export { ghCommand } from "./profile.js";
 
 // exec rejects when the program can't start, the machine is unreachable or it times out (30 s).
 export const sh = (cmd, args, opts) => exec(cmd, args, opts).catch((e) => { throw new Error(`${cmd} : ${e.message}`); });

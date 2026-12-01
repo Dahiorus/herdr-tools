@@ -12,6 +12,9 @@ au `.gitignore` par une ligne `!/mods/<nom>/`.
 | `keys.json` | mes raccourcis |
 | `settings.json` | mes réglages |
 | `mods/start-work/` | PR, issues et tickets Jira (ou tâches du reste à faire) du repo courant (`ctrl-shift-i`) |
+| `mods/pr-panel/` | la PR de la branche du terminal focalisé, en onglet de la colonne de Files et Changes (`ctrl-shift-g`) |
+| `mods/my-tabs/` | clone de `tabs` : la barre d'onglets avec le bouton PR |
+| `layouts/my-main.json` | clone de `main` qui pose le panneau PR dans la pile de Files et Changes |
 
 ## Start work
 
@@ -67,6 +70,25 @@ Un repo du second cas qui veut l'onglet Jira reçoit sa source en éditant `mods
 
 La doc des mods (API, overlays, `exec`, `fetch`) est dans `~/.config/herdr-app/AGENTS.md`, fourni par Herdr.
 
+## Panneau PR
+
+`ctrl-shift-g` ou le bouton PR de la barre d'onglets ouvre l'onglet PR de la colonne de droite (celle de Files et Changes), sur la PR de la branche du terminal focalisé ; le même geste le ferme quand il est ouvert. Herdr garde l'onglet par space, y compris après un redémarrage. Fermée, la colonne ne prend aucune place.
+
+Herdr livre `main` en lecture seule et n'y laisse pas poser de mod : le panneau vit dans `layouts/my-main.json`, un clone de `main` (`layout.clone`) dont la pile `panel-body` reçoit un bloc `pr-panel` après Files et Changes. Le bouton PR vient de `mods/my-tabs/`, un clone de `tabs` : il ne reçoit plus les mises à jour de `tabs` (à reporter à la main), pas plus que `my-main` celles de `main`. `ctrl-shift-g` lance la commande `my-tabs.pr`, qui fait ce que fait le clic. `mod.json` du panneau est en `"place": "none"`.
+
+Le panneau suit le terminal focalisé (son dossier et sa branche, lus dans Herdr) ; si le focus passe sur Files, Changes ou un autre mod, il garde la dernière PR. Plusieurs PR ouvertes pour la branche : toutes, l'une sous l'autre. Les PR de fork ne sont pas cherchées. Sections, avec leurs libellés :
+
+- l'en-tête : titre (clic : ouvre la PR), `↻` pour rafraîchir, puis `#n`, le statut en tag coloré, `+ajouts` en vert, `−suppressions` en rouge et `n fichiers` ;
+- un tableau à libellés, dans le style de l'onglet PR de pr-agents : « Relecture » (tag « n/2 » ou libellé de Start work, un tag par relecteur `login ✓` ou `login ✗`), « Checks » (point d'état et résumé ; un clic déplie tous les checks hors Sonar, échecs en tête, chacun cliquable), « Sonar » (point d'état, « réussi », « en échec » ou « en cours », cliquable) et « Pour toi » (« Relecture demandée », bouton « Relire ») seulement sur la PR d'un autre qui me la demande, qui lance `/pr <n> review` dans un nouvel onglet ; sur mes PR, « Livrer » porte les boutons « Squash » et « Merge », qui lancent `/pr <n> squash` et `/pr <n> merge` dans un nouvel onglet ; `⋯`, à côté de `↻`, ouvre un menu des autres actions `/pr`, chacune dans un nouvel onglet : sur mes PR, « Relire ma PR », « Relire et traiter les retours », « Rebase », « Recette », « Lancer les tests », « Réécrire la description » ; sur celle d'un autre, « Relire » et « Lancer les tests » ;
+- « Fils et commentaires » : une carte par fil non résolu (bandeau `fichier:ligne`, « à toi » sur mes PR quand il attend ma réponse, un message par ligne, auteur en gras), puis une carte « Hors fil », bots en gris ; sur mes PR, « n en attente » et le bouton « Retours » (`/pr <n> comments`) quand un fil attend ma réponse ; « Fils non récupérés » si le chargement a échoué ;
+- « Description » (Markdown en 13 px, ou « Pas de description »). Les shortcodes GitHub (`:heavy_check_mark:`, gitmoji compris) y deviennent des emoji, comme dans les commentaires.
+
+Autres états : « Pas de terminal » (aucun terminal n'a encore eu le focus), « Chargement… » (pas sur un simple changement de dossier : la PR affichée reste jusqu'à la réponse), « Pas de repo GitHub », « Pas de branche », « Pas de PR pour `<branche>` », et un message d'erreur avec « ↻ Réessayer » (dont « Compte GitHub introuvable : … » quand ni GraphQL ni `gh api user` ne disent qui tu es). Le rafraîchissement se fait au changement de terminal, de dossier ou de branche, sur `↻`, et toutes les 120 s tant que la fenêtre est visible. Le panneau n'écrit rien sur GitHub.
+
+Le compte `gh` est choisi comme pour Start work : celui du profil `/profile` dont les `owners` contiennent le propriétaire du repo, sinon le compte actif. `git` et `gh` tournent sur la machine de l'espace du terminal.
+
+Herdr refuse qu'un mod importe hors de son dossier. `mods/pr-panel/` contient donc des copies de `profile.js`, `github.js`, `start.js` et `actions.js` de `mods/start-work/`, pas une dépendance. `node mods/pr-panel/copies.test.js` échoue dès qu'une copie diffère de son original : après un changement dans start-work, recopier le fichier (`cp mods/start-work/<fichier> mods/pr-panel/`). `actions.js` porte les appels à `herdr` (lancer l'agent, ouvrir une URL). Les autres tests : `node mods/pr-panel/pr.test.js` et `node mods/pr-panel/load.test.js`.
+
 ## Sur une autre machine
 
 `~/.config/herdr-app` existe dès que Herdr a été lancé une fois. On y récupère le dépôt sans cloner par-dessus :
@@ -75,4 +97,7 @@ La doc des mods (API, overlays, `exec`, `fetch`) est dans `~/.config/herdr-app/A
 cd ~/.config/herdr-app
 git init -b main && git remote add origin https://github.com/Dahiorus/herdr-tools.git
 git fetch origin && git checkout -f main
+herdr-app do layout.switch --name my-main
 ```
+
+Le layout affiché n'est pas suivi par le dépôt : sans ce `layout.switch` (ou `ctrl-shift-l` jusqu'à `my-main`), Herdr reste sur `main`, sans bouton PR ni `ctrl-shift-g`. Il le garde ensuite.
