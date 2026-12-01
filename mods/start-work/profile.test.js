@@ -1,6 +1,6 @@
 // Run: node mods/start-work/profile.test.js
 import assert from "node:assert/strict";
-import { noJira, profileAccount } from "./profile.js";
+import { GH_AS, ghCommand, githubRepo, noJira, profileAccount } from "./profile.js";
 
 const profiles = '{"work":{"owners":["Acme"],"account":"me-work"},"perso":{"owners":["me","other"],"account":"me"}}';
 assert.equal(profileAccount(profiles, "acme"), "me-work");
@@ -15,4 +15,10 @@ assert.equal(noJira(plugins, "x"), false); // plugin not mentioned
 assert.equal(noJira(plugins, "nobody"), false);
 assert.equal(noJira(null, "me"), false);
 assert.throws(() => noJira("{", "me"), SyntaxError);
+assert.deepEqual(ghCommand(undefined, ["pr"]), ["gh", ["pr"]]);
+assert.deepEqual(ghCommand("bob", ["pr"]), ["sh", ["-c", GH_AS, "sh", "bob", "pr"]]);
+assert.equal(githubRepo("git@github.com:o/r.git"), "o/r");
+assert.equal(githubRepo("https://github.com/o/r"), "o/r");
+assert.equal(githubRepo("https://github.com/o/r.git"), "o/r");
+assert.equal(githubRepo("https://gitlab.com/o/r"), null);
 console.log("profile ok");

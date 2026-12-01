@@ -2,9 +2,11 @@
 import { exec, notify, readTextFile, closeOverlay, props, window } from "herdr";
 import { GH_LISTS, PR_LISTS, THREADS_QUERY, threadsSearch, feedbackNumbers, prRows, fixingArgs, fixingPrs, issueRows } from "./github.js";
 import { ghCommand, json, sh } from "./run.js";
-import { firstLine, tabError, ticketRow, decide, takeSteps, takeWith } from "./start.js";
+import { githubRepo } from "./profile.js";
+import { firstLine, ticketRow, decide, takeSteps, takeWith } from "./start.js";
 import { toJql, projectKey, withoutBlocked } from "./jira.js";
 import { remainingWorkFile, parseTasks } from "./tasks.js";
+import { openUrl } from "./actions.js";
 
 // Runs a JQL search on the repo's machine; summary because acli --fields key alone returns [null].
 const searchKeys = (machine) => (jql, limit) =>
@@ -22,33 +24,12 @@ export async function fetchTickets(source, machine) {
   return items.map((i) => ticketRow(i, site));
 }
 
-// Error message, or null once the agent tab exists. exec rejects when herdr-app can't start.
-export async function launchAgent(name, space, cwd, task) {
-  try {
-    const r = await exec("herdr-app", ["do", "tab.new", "--space", space, "--folder", cwd, "--name", name, "--argv", '["claude"]', "--task", task]);
-    return tabError(r);
-  } catch (e) {
-    return e.message;
-  }
-}
-
-// Error message, or null once the browser command succeeded.
-export async function openUrl(url, platform) {
-  const cmd = platform === "macos" ? "open" : "xdg-open";
-  try {
-    const r = await exec(cmd, [url]);
-    return r.code === 0 ? null : firstLine(r) || `${cmd} a échoué pour ${url}`;
-  } catch (e) {
-    return `${cmd} : ${e.message}`;
-  }
-}
-
 // GitHub repo (owner/name) of the origin remote, or an error message.
 export async function originRepo(on) {
   try {
     const r = await sh("git", ["remote", "get-url", "origin"], on);
-    const repo = r.stdout.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1];
     if (r.code !== 0) return { error: firstLine(r) || "git remote get-url origin a échoué" };
+    const repo = githubRepo(r.stdout);
     return repo ? { repo } : { error: "Le remote origin n'est pas un repo GitHub" };
   } catch (e) {
     return { error: e.message };

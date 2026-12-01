@@ -1,6 +1,6 @@
 // Run: node mods/start-work/github.test.js
 import assert from "node:assert/strict";
-import { prStatus, authorLogin, GH_LISTS, STATUS_COLORS, META_COLORS, metaColor, myPrMeta, prRows, groupLayout, listIndex, isPending, feedbackNumbers, PR_LISTS, threadsSearch, fixingArgs, fixingPrs, fixTag, issueRows, tagColor } from "./github.js";
+import { prStatus, authorLogin, GH_LISTS, STATUS_COLORS, META_COLORS, metaColor, myPrMeta, lastVerdicts, prRows, groupLayout, listIndex, isPending, feedbackNumbers, PR_LISTS, threadsSearch, fixingArgs, fixingPrs, fixTag, issueRows, tagColor } from "./github.js";
 
 assert.equal(prStatus({ isDraft: true }), "Brouillon");
 assert.equal(prStatus({ isDraft: false }), "Prête");
@@ -121,4 +121,7 @@ assert.deepEqual(groupLayout(rows).filter((c) => c.title), [{ title: "À corrige
 assert.deepEqual(groupLayout(rows.slice(2)).filter((c) => c.title), [{ title: "En cours de correction", count: 2 }]);
 assert.equal(listIndex(rows, 2, true), 3); // title of En cours de correction
 }
+// lastVerdicts par relecteur
+assert.deepEqual([...lastVerdicts([rv("a", "APPROVED", "1"), rv("b", "CHANGES_REQUESTED", "2"), rv("a", "COMMENTED", "3"), rv("a", "CHANGES_REQUESTED", "4")])],
+  [["a", "CHANGES_REQUESTED"], ["b", "CHANGES_REQUESTED"]]);
 console.log("github ok");

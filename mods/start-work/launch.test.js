@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { fake, reset } from "./fake.js";
 const { THREADS_QUERY } = await import("./github.js");
-const { launchAgent, takeTicket, isMine, assess, fetchTasks, fetchGh, fetchTickets } = await import("./launch.js");
+const { launchAgent } = await import("./actions.js");
+const { takeTicket, isMine, assess, fetchTasks, fetchGh, fetchTickets } = await import("./launch.js");
 
 const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
 const ticket = (o = {}) => ({ id: "POSO-127", type: "Story", statusName: "À faire", statusCategory: "new", assigneeName: null, url: "https://x/browse/POSO-127", ...o });
