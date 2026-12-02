@@ -4,7 +4,7 @@
 
 Responsabilité : montrer, pour le repo GitHub du terminal focalisé, le travail ouvert sur lequel se lancer (PR,
 issues, tickets Jira, ou tâches du reste à faire pour un repo sans Jira), l'ouvrir dans le navigateur ou lancer le
-travail dessus (pour une PR : relire, ou traiter les retours) · Dans le code : `mods/start-work/` ·
+travail dessus (pour une PR : relire, traiter les retours ou reprendre une PR) · Dans le code : `mods/start-work/` ·
 Dépend de : GitHub (en aval, via `gh`), Jira (en aval, via `acli`), profils Claude (en aval, `~/.claude/profiles.json`,
 pour le compte `gh` et pour savoir si le repo est sans Jira), Reste à faire (en aval, fichier du repo tenu par la
 skill `/todo`, lu seulement : ses conventions sont traduites en tâches à la frontière), Herdr (en aval, commande
@@ -26,7 +26,7 @@ skill `/todo`, lu seulement : ses conventions sont traduites en tâches à la fr
 | Issue en cours de correction | Issue qui a au moins une PR de correction ; rangée dans le groupe d'issues « En cours de correction » | groupe `fixing` | issue « En cours » (statut réservé aux tickets Jira), issue prise |
 | Groupe d'issues | Partie de l'onglet Issues : « À corriger » (issues sans PR de correction), puis « En cours de correction » ; aucun groupe si la détection des PR de correction a échoué | groupes `toFix`, `fixing` (`GROUPS`) | section, catégorie |
 | Ouvrir | Afficher une PR, une issue ou un ticket dans le navigateur | `open(item)` | lancer |
-| Lancer le travail | Depuis une issue à corriger (toutes, si la détection des PR de correction a échoué), un ticket, une tâche, une PR à relire, ou une de mes PR qui a des retours (toutes, si la détection a échoué), démarrer un agent sur la skill qui convient (`/bugfix`, `/feature`, `/pr <n> comments`, `/pr <n> review`) | `start(item)` | ouvrir (réservé au navigateur) |
+| Lancer le travail | Depuis une issue à corriger (toutes, si la détection des PR de correction a échoué), un ticket, une tâche, une PR à relire, une de mes PR qui a des retours (toutes, si la détection a échoué), ou une de mes PR du groupe Mes PR, démarrer un agent sur la skill qui convient (`/bugfix`, `/feature`, `/pr <n> comments`, `/pr <n> review`, `/pr <n> switch`) | `start(item)` | ouvrir (réservé au navigateur) |
 | Moi | Le compte GitHub du profil du repo, sinon le compte `gh` actif ; côté Jira : le compte connecté à `acli` (`currentUser()`, `--assignee @me`) | `account` (`profileAccount`), `@me` sous son jeton | l'utilisateur |
 | Groupe de PR | Partie de l'onglet PR qui rassemble les PR ouvertes selon mon rôle : à relire, puis retours sur mes PR, puis mes PR ; les PR des autres qui ne me demandent pas de relecture ne sont pas affichées | `group`, `GROUPS` (`github.js`) | section (réservé au reste à faire), catégorie |
 | Mes PR | PR ouvertes du repo dont je suis l'auteur. Le groupe Mes PR ne garde que celles sans fil en attente (toutes si la détection des retours a échoué) | `--author @me` ; groupes `mine`, `mineAll` | les miennes (dans l'interface) |
@@ -41,6 +41,7 @@ skill `/todo`, lu seulement : ses conventions sont traduites en tâches à la fr
 | Fil en attente | Fil de relecture d'une de mes PR qui attend ma réponse : non résolu, pas ouvert par un bot, dont le dernier commentaire n'est pas de moi, ou mon propre fil seul, sans réponse ; mêmes fils que `/pr comments` | `isPending` (`github.js`) ; `reviewThreads` (`isResolved`, `first`, `last`, `totalCount`) | retour (un retour peut aussi être hors fil) |
 | Retours sur mes PR | Groupe de PR de celles de mes PR qui ont au moins un fil en attente ; elles n'apparaissent plus dans le groupe Mes PR | groupe `feedback` (`GROUPS`), `feedbackNumbers` | Retour sur mes PR (singulier) |
 | Traiter les retours | Lancer le travail sur une de mes PR qui a des retours (toutes, si la détection a échoué) : agent sur `/pr <n> comments` (corrige, pousse, répond, redemande la relecture) | kind `comments` (`GROUPS`, `github.js`) | répondre (l'agent fait plus) |
+| Reprendre une PR | Lancer le travail sur une de mes PR du groupe Mes PR pour continuer à y travailler : agent sur `/pr <n> switch`, qui extrait sa branche dans le dossier du terminal focalisé si l'arbre est propre, sinon propose le worktree de la PR (jamais de stash) | kind `switch` (`GROUPS`, `github.js`) | ouvrir (réservé au navigateur), checkout, basculer |
 | Relire | Lancer le travail sur une PR à relire : agent sur `/pr <n> review` (relit et publie l'avis, ou approuve) | kind `review` | reviewer, faire une review |
 | Agent | Session Claude démarrée dans un nouvel onglet Herdr du repo, la skill et l'élément en première demande | `tab.new {argv, task}` | — |
 | Type de ticket | Catégorie Jira d'un ticket (Bug, Story, Tâche…) ; décide de la skill lancée | champ `issuetype` de `acli` | type d'issue ; « tâche » seul (réservé au reste à faire) |

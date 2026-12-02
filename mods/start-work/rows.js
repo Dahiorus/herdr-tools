@@ -14,7 +14,7 @@ const startButton = (i, start, t) => h_flex().w(80).flex_none().justify_end().ch
   div().id(`sw-start-${i.key ?? i.id}`).flex_none().px(8).py(2).rounded(5).border_1().border_color(t.accent).text_size(11).text_color(t.accent)
     .when(!start.shown, (el) => el.invisible())
     .on_click((_e, cx) => { cx.stop_propagation(); start.onStart(cx); })
-    .child(start.label ?? "")); // Mes PR: no label, the button stays invisible
+    .child(start.label ?? ""));
 
 export const listRow = (i, tab, selected, t, onClick, start) =>
   h_flex().id(`sw-${tab}-${i.key ?? i.id}`).flex_none().h(32).px(10).gap(10).items_center().rounded(7).cursor_pointer()
