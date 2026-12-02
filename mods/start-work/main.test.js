@@ -20,7 +20,7 @@ function dialog(tab, item, respond = (_c, a) => (isSearch(a) ? ok("[]") : ok("{}
   w.init({}, cx);
   Object.assign(w, { tab, space: "s1", cwd: "/repo", machine: null, repo: "o/r", third: tab === "task" ? "task" : "jira" });
   w.lists[tab] = [item];
-  const key = (k, shift = false) => { cx.stopped = false; w.render(); fake.keyDown({ key: k, modifiers: { shift } }, cx); };
+  const key = (k, shift = false) => { cx.stopped = false; w.render(cx); fake.keyDown({ key: k, modifiers: { shift } }, cx); };
   const enter = (secondary = false) => w.input.fire("submit", { secondary }, cx);
   return { w, cx, key, enter };
 }
@@ -78,7 +78,7 @@ const feedback = { ...mine, group: "feedback" };
 // The row's button does the same as Ctrl+Enter.
 {
   const { w, cx } = dialog("pr", toReview);
-  w.render();
+  w.render(cx);
   fake.clicks["sw-start-#5"]({}, cx);
   await cx.settle();
   assert.deepEqual(fake.calls, [TAB_NEW("#5", "/pr 5 review")]);
@@ -94,7 +94,7 @@ const feedback = { ...mine, group: "feedback" };
 // Mes PR without feedback: no button, Ctrl+Enter starts nothing, Enter still opens.
 {
   const { w, cx, enter } = dialog("pr", mine);
-  w.render();
+  w.render(cx);
   assert.equal(fake.hidden, 1); // the row's button is invisible
   enter(true);
   await cx.settle();
@@ -178,7 +178,7 @@ const feedback = { ...mine, group: "feedback" };
     [["escape", "start_work_escape", "StartWork > Input"], ["escape", "start_work_escape", "StartWork"]]);
   enter(true);
   await cx.settle();
-  w.render();
+  w.render(cx);
   fake.actions.start_work_escape({}, cx);
   assert.equal(w.confirming, null);
   assert.deepEqual(fake.closed, []);
@@ -189,7 +189,7 @@ const feedback = { ...mine, group: "feedback" };
 // A click in the dialog (a tab, a row) gives the keyboard back to the filter input, so Escape still reaches our binding.
 {
   const { w, cx } = dialog("issue", issue);
-  w.render();
+  w.render(cx);
   const before = fake.focus;
   fake.clicks["start-work"]({}, cx);
   assert.equal(fake.focus, before + 1);
@@ -204,7 +204,7 @@ const feedback = { ...mine, group: "feedback" };
 // The Lancer button stops its click before the root: it gives the keyboard back itself.
 {
   const { w, cx } = dialog("jira", alice);
-  w.render();
+  w.render(cx);
   const before = fake.focus;
   fake.clicks["sw-start-POSO-127"]({}, cx);
   assert.equal(fake.focus, before + 1);
@@ -290,7 +290,7 @@ async function loaded(files, ls = "docs/reste-a-faire.md\0") {
   Object.assign(w, { space: "s1", cwd: "/repo", machine: null });
   await w.load(cx);
   await cx.settle();
-  const key = (k, shift = false) => { w.render(); fake.keyDown({ key: k, modifiers: { shift } }, cx); };
+  const key = (k, shift = false) => { w.render(cx); fake.keyDown({ key: k, modifiers: { shift } }, cx); };
   return { w, cx, key };
 }
 
@@ -341,7 +341,7 @@ const ioErr = (m) => new Error(m);
 // While loading, the header shows PR and Issues only.
 { reset(); const w = new StartWork(); w.init({}, makeCx()); assert.deepEqual(w.tabs().map(([, l]) => l), ["PR", "Issues"]); }
 // Jira tab shown before lists.jira exists: « Chargement… », so render must not read lists.jira.error.
-{ reset(); const w = new StartWork(); w.init({}, makeCx()); Object.assign(w, { third: "jira", tab: "jira" }); assert.equal(w.lists.jira, undefined); w.render(); }
+{ reset(); const w = new StartWork(); const cx = makeCx(); w.init({}, cx); Object.assign(w, { third: "jira", tab: "jira" }); assert.equal(w.lists.jira, undefined); w.render(cx); }
 // Tasks tab: ↓ selects the next task, a row click selects without a browser, Enter does nothing, filter on title.
 {
   const { w, cx, key } = await loaded({ [PROFILES]: NO_JIRA, [REMAINING]: FEATURES });
