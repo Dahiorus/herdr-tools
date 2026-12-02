@@ -20,4 +20,14 @@ assert.ok(fake.calls.length > 0, "render starts loading the focused terminal's P
 assert.equal(notified, 1, "load's answer notifies once, after render");
 assert.deepEqual(w.panel, { kind: "none" });
 assert.equal(w.busy, false, "the ↻ stops once the answer lands");
+{ // agent: switch — the tab, then the toast when tab.new fails
+  reset(() => ({ code: 0, stdout: "", stderr: "" }));
+  const panel = new PrPanel();
+  await panel.agent(7, "switch", { space: "s1", cwd: "/repo" });
+  assert.deepEqual(fake.calls[0], ["herdr-app", "do", "tab.new", "--space", "s1", "--folder", "/repo", "--name", "#7", "--argv", '["claude"]', "--task", "/pr 7 switch"]);
+  assert.equal(fake.toasts.length, 0);
+  reset(() => ({ code: 1, stdout: '{"error":"no such space"}', stderr: "" }));
+  await panel.agent(7, "switch", { space: "s1", cwd: "/repo" });
+  assert.deepEqual(fake.toasts, [{ title: "Agent non lancé", body: "no such space", level: "error" }]);
+}
 console.log("main.test.js ok");

@@ -80,13 +80,17 @@ const askedRow = (pr, t, actions) => pr.reviewAsked && ["Pour toi", h_flex().gap
   .child(div().flex_1().text_color(t.ansi3).child("Relecture demandée"))
   .child(button(`pr-review-${pr.number}`, "Relire", t, () => actions.agent(pr.number, "review")))];
 
+// My PR: an agent tab on /pr switch; the branch is already checked out here.
+const workRow = (pr, t, actions) => pr.mine && ["Travailler", h_flex().gap(6).items_center()
+  .child(button(`pr-switch-${pr.number}`, "Reprendre", t, () => actions.agent(pr.number, "switch")))];
+
 // My PR: squash and merge go through /pr in an agent tab, which keeps its checks (draft refused, confirmations).
 const shipRow = (pr, t, actions) => pr.mine && ["Livrer", h_flex().gap(6).items_center()
   .child(button(`pr-squash-${pr.number}`, "Squash", t, () => actions.agent(pr.number, "squash")))
   .child(button(`pr-merge-${pr.number}`, "Merge", t, () => actions.agent(pr.number, "merge")))];
 
 export const statusOf = (pr, t, actions) =>
-  table([reviewRow(pr, t), checksRow(pr, t, actions), sonarRow(pr, t, actions), askedRow(pr, t, actions), shipRow(pr, t, actions)], t);
+  table([reviewRow(pr, t), checksRow(pr, t, actions), sonarRow(pr, t, actions), askedRow(pr, t, actions), workRow(pr, t, actions), shipRow(pr, t, actions)], t);
 
 // First non-empty line of a comment, cut at 200 characters.
 const gist = (body) => {

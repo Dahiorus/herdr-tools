@@ -34,7 +34,7 @@ export default class PrPanel extends View {
     });
   }
 
-  // Relire / Retours / Squash / Merge and the ⋯ menu: an agent tab on the PR; the toast is Start work's.
+  // Relire / Retours / Reprendre / Squash / Merge and the ⋯ menu: an agent tab on the PR; the toast is Start work's.
   async agent(n, kind, target = this.target) {
     const error = await launchAgent(`#${n}`, target.space, target.cwd, `/pr ${n} ${kind}`);
     if (error) notify({ title: "Agent non lancé", body: error, level: "error" });

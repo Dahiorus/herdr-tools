@@ -68,7 +68,7 @@ jamais le reste à faire (seule la skill `/todo` le tient) ; un numéro de tâch
 
 Responsabilité : montrer en continu, à droite de la fenêtre, où en est la PR courante (statut, approbations, ma
 relecture demandée, CI, Sonar, fils et commentaires, description), l'ouvrir dans le navigateur ou lancer le travail
-dessus (relire, traiter les retours) · Dans le code : `mods/pr-panel/` · Dépend de : Start work (noyau partagé : les
+dessus (relire, traiter les retours, reprendre une PR, squash, merge, et les autres actions `/pr` du menu ⋯) · Dans le code : `mods/pr-panel/` · Dépend de : Start work (noyau partagé : les
 règles de PR de `github.js`, `profile.js`, `start.js`, `actions.js`, recopiées dans `mods/pr-panel/` et gardées identiques par `copies.test.js` ; mêmes termes, mêmes sens), GitHub (en aval, via `gh`),
 profils Claude (en aval, `~/.claude/profiles.json`, pour le compte `gh`), Herdr (en aval : `focused()` pour le terminal
 suivi, `tab.new` pour l'onglet de l'agent)
@@ -84,6 +84,7 @@ attente, Commentaire hors fil, Retours, Relire, Traiter les retours, Ouvrir, Lan
 | Check | Vérification automatique rapportée par GitHub sur le dernier commit de la PR (job de CI, analyse) : en échec, en cours ou réussie | élément de `statusCheckRollup` (`CheckRun` ou `StatusContext`) | job, build (un check n'est pas forcément un build) |
 | CI | Ensemble des checks de la PR courante hors Sonar, résumé en nombres d'échecs, en cours et réussis | `checksOf(...).ci` | pipeline, build |
 | Analyse Sonar | Check de la PR dont le nom contient « sonar » (casse ignorée) ; montrée à part de la CI, absente si le repo n'en a pas | `checksOf(...).sonar` | quality gate (Sonar peut rapporter une analyse sans porte qualité) |
+| Reprendre une PR | Ici : lancer le travail sur la PR courante quand c'est une de mes PR (avec ou sans fil en attente), par le bouton « Reprendre » de la ligne « Travailler » ; agent sur `/pr <n> switch`, dans le dossier du terminal suivi, où la branche est déjà extraite | `actions.agent(n, "switch")`, `workRow` (`sections.js`) | ouvrir (réservé au navigateur), checkout, basculer |
 | Description de PR | Texte (markdown) que l'auteur a écrit dans le corps de la PR | `body` | résumé, détail |
 
 Invariants : le panneau ne modifie rien sur GitHub (ni avis, ni réponse, ni fusion) ; il suit le dernier terminal
