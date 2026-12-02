@@ -8,8 +8,8 @@ registerHooks({
 });
 
 // respond(cmd, args, opts) → {code, stdout, stderr} or throws (exec rejects).
-export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, files: {}, reads: [], writes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
-export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, files, reads: [], writes: [], respond });
+export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, files: {}, reads: [], writes: [], focused: null, panes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
+export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, files, reads: [], writes: [], focused: null, panes: [], respond });
 
 // herdr
 export const exec = async (cmd, args, opts) => { fake.calls.push([cmd, ...args]); return fake.respond(cmd, args, opts); };
@@ -26,7 +26,8 @@ export const readTextFile = async (path, opts) => {
   return path in fake.files ? f : "{}";
 };
 export const writeTextFile = async (path, text) => { fake.writes.push([path, text]); };
-export const [focused, spaces, home, appHome] = [() => null, () => [], () => "/home", () => "/app"];
+export const [focused, panes, spaces, home, appHome] = [() => fake.focused, () => fake.panes, () => [], () => "/home", () => "/app"];
+export const [run, openOverlay] = [() => {}, () => "ov2"];
 
 // gpui-kit / gpui-base: any element chain works; the root's on_key_down and on_action handlers, .id(...) arguments, on_click handlers by the id set before them, on_hover handlers and invisible() calls are kept; child(null | undefined) throws, as in the runtime; when() runs its callback if true.
 const el = new Proxy(function () {}, {
@@ -36,7 +37,16 @@ const el = new Proxy(function () {}, {
     : k === "child" ? (c) => { if (c == null) throw new Error("child(value) expects an element, a string, or an entity"); return el; } : k === "invisible" ? () => { fake.hidden++; return el; } : k === "when" ? (c, f) => { if (c) f(el); return el; } : () => el),
   apply: () => el,
 });
-export class View {}
+// render runs with cx.rendering set: the runtime refuses cx.notify() then ("could not be re-rendered").
+export class View {
+  constructor() {
+    const render = this.render;
+    this.render = (cx, ...rest) => {
+      if (cx) cx.rendering = true;
+      try { return render.call(this, cx, ...rest); } finally { if (cx) cx.rendering = false; }
+    };
+  }
+}
 export const [div, v_flex, h_flex, Input] = [el, el, el, el]; // callable, and Input.new(...) too
 export const TextView = { markdown: () => el };
 export const ScrollHandle = { new: () => ({ scroll_to_item: (i) => fake.scrolls.push(i) }) };
@@ -54,7 +64,8 @@ export function makeCx() {
     stopped: false,
     bindings: [],
     bind_keys: (b) => cx.bindings.push(...b),
-    notify() {},
+    rendering: false,
+    notify() { if (cx.rendering) throw new Error("cx.notify() called during render: the view could not be re-rendered"); },
     stop_propagation() { cx.stopped = true; },
     timer: { after() {}, every() {} },
     spawn: (f) => tasks.push(f(cx)),
