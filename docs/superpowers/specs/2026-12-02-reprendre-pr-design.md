@@ -55,7 +55,7 @@ Décisions prises en relecture :
 - **Seul le groupe Mes PR** reçoit Reprendre. Retours sur mes PR et `mineAll` gardent « Retours », qui travaille déjà
   sur la branche de la PR ; une ligne garde un seul bouton.
 
-Le Panneau PR n'a pas de bouton Reprendre : la PR qu'il montre est celle de la branche déjà extraite.
+Le Panneau PR a gagné son bouton Reprendre ensuite (spec `2026-12-02-reprendre-panneau-pr-design.md`).
 
 ## 2. Portée
 
@@ -104,9 +104,9 @@ Il n'y a pas de caractérisation à ajouter.
 
 - Demande nouvelle. La décision d'enlever toute action à Mes PR avait été prise en relecture de
   `2026-11-20-retours-mes-pr-design.md` (§ Ligne et actions) ; cette spec la remplace pour ce groupe.
-- Défaut ancien de `/pr switch` découvert en revue métier (branche déjà extraite dans le dossier courant) : corrigé
-  par la session `claude-config`.
-- Hors périmètre : bouton Reprendre dans le Panneau PR (voir Comportement) ; Reprendre sur À relire (PR des autres).
+- Défaut ancien de `/pr switch` découvert en revue métier (branche déjà extraite dans le dossier courant) : demandé
+  à la session `claude-config`, pas encore dans la skill le 2026-12-02.
+- Hors périmètre : bouton Reprendre dans le Panneau PR : ajouté ensuite (spec `2026-12-02-reprendre-panneau-pr-design.md`) ; Reprendre sur À relire (PR des autres).
 
 ## 7. Dette du code touché
 

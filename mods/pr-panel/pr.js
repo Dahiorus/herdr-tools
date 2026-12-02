@@ -57,7 +57,7 @@ export const discussionOf = (response, mine) => {
 
 const DECISIVE = ["APPROVED", "CHANGES_REQUESTED"]; // a final DISMISSED is no verdict any more
 
-// The ⋯ menu: /pr actions not already a button (Relire, Retours, Squash, Merge). Others' PRs: their author acts.
+// The ⋯ menu: /pr actions not already a button (Relire, Retours, Reprendre, Squash, Merge). Others' PRs: their author acts.
 export const menuOf = (pr) => [
   { label: pr.mine ? "Relire ma PR" : "Relire", task: "review" },
   pr.mine && { label: "Relire et traiter les retours", task: "review comments" },
