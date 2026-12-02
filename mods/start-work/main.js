@@ -1,6 +1,6 @@
 // Start work: the focused terminal's GitHub repo, its open PRs and issues (gh),
 // and the Jira tickets tied to that repo (acli). Tab switches lists, type to
-// filter, ↑/↓ and Enter open the item, Ctrl+Enter or Lancer starts an agent (on a PR: Relire, or Retours on my PRs with pending threads), Esc closes.
+// filter, ↑/↓ and Enter open the item, Ctrl+Enter or Lancer starts an agent (on a PR: Relire, Retours on my PRs with pending threads, Reprendre on my other PRs), Esc closes.
 // Jira source per repo, in .config.json (not tracked): a project key, a filter
 // id (filter=123 or its URL) or raw JQL, typed once in the Jira tab.
 

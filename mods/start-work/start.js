@@ -33,7 +33,7 @@ export const startLabel = (tab, item) => (tab === "pr" || item.group ? groupOf(i
 
 export const agentTask = (kind, item) =>
   kind === "task" ? taskTask(item) : kind === "jira" ? `${skillFor(item.type)} ${item.id} ${item.url}` :
-  kind === "review" || kind === "comments" ? `/pr ${item.id.replace("#", "")} ${kind}` : `/bugfix ${item.url}`;
+  ["review", "comments", "switch"].includes(kind) ? `/pr ${item.id.replace("#", "")} ${kind}` : `/bugfix ${item.url}`;
 
 // Reason not to launch, or null. A ticket "à faire" (category new) is always launchable.
 export const refusal = (item, mine) => {

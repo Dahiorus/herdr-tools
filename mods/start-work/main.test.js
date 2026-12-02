@@ -91,17 +91,38 @@ const feedback = { ...mine, group: "feedback" };
   assert.equal(fake.toasts[0].title, "Agent non lancé");
   assert.deepEqual(fake.closed, []);
 }
-// Mes PR without feedback: no button, Ctrl+Enter starts nothing, Enter still opens.
+// Mes PR: Reprendre — visible button, Ctrl+Enter starts /pr 7 switch once (busy), Enter only opens.
 {
   const { w, cx, enter } = dialog("pr", mine);
   w.render(cx);
-  assert.equal(fake.hidden, 1); // the row's button is invisible
+  assert.equal(fake.hidden, 0);
   enter(true);
+  enter(true); // busy: ignored
   await cx.settle();
-  assert.deepEqual(fake.calls, []);
+  assert.deepEqual(fake.calls, [TAB_NEW("#7", "/pr 7 switch")]);
+  assert.deepEqual(fake.closed, ["ov"]);
+}
+{
+  const { cx, enter } = dialog("pr", mine);
   enter();
   await cx.settle();
   assert.deepEqual(fake.calls, [["xdg-open", "https://github.com/o/r/pull/7"]]);
+}
+// Mes PR: the button does the same as Ctrl+Enter.
+{
+  const { w, cx } = dialog("pr", mine);
+  w.render(cx);
+  fake.clicks["sw-start-#7"]({}, cx);
+  await cx.settle();
+  assert.deepEqual(fake.calls, [TAB_NEW("#7", "/pr 7 switch")]);
+}
+// Mes PR: tab.new fails → toast, dialog stays.
+{
+  const { cx, enter } = dialog("pr", mine, () => ({ code: 1, stdout: '{"error":"unknown space"}', stderr: "" }));
+  enter(true);
+  await cx.settle();
+  assert.equal(fake.toasts[0].title, "Agent non lancé");
+  assert.deepEqual(fake.closed, []);
 }
 // PR: Enter opens the browser.
 {

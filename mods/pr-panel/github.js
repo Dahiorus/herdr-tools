@@ -26,7 +26,7 @@ const COMMENTS = { kind: "comments", button: "Retours", hint: "traiter les retou
 export const GROUPS = [
   { id: "toReview", label: "À relire", kind: "review", button: "Relire", hint: "relire" },
   { id: "feedback", label: "Retours sur mes PR", ...COMMENTS },
-  { id: "mine", label: "Mes PR" },
+  { id: "mine", label: "Mes PR", kind: "switch", button: "Reprendre", hint: "reprendre la PR" },
   { id: "mineAll", label: "Mes PR", ...COMMENTS },
   { id: "toFix", label: "À corriger", kind: "issue", button: "Lancer", hint: "lancer le travail" },
   { id: "fixing", label: "En cours de correction" },
