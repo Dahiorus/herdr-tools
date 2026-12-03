@@ -143,17 +143,22 @@ export const menuBody = (items, t, pick) => v_flex().w_full().p(5).bg(t.popover)
   .children(items.map((a, i) => h_flex().id(`pr-action-${i}`).h(31).px(8).rounded(7).items_center().text_color(t.foreground)
     .hover((el) => el.bg(t.hover)).on_click(() => pick(a)).child(a.label)));
 
+const retry = (t, actions) => actions.busy?.() ? loading(t) : div().id("pr-retry").px(10).text_color(t.accent).cursor_pointer().on_click((_e, cx) => actions.refresh(cx)).child("↻ Réessayer");
+
+export const noPrMessage = (panel) => panel.merged ? `PR #${panel.merged} de ${panel.branch} fusionnée` : `Pas de PR pour ${panel.branch}`;
+
 // panel: null (loading) or what loadPanel returned.
 export const panelBody = (panel, t, actions) => {
   const v = v_flex().id("pr-panel").size_full().overflow_y_scrollbar();
   if (!panel) return v.child(loading(t));
-  const refresh = actions.busy?.() ? loading(t) : div().id("pr-retry").px(10).text_color(t.accent).cursor_pointer().on_click((_e, cx) => actions.refresh(cx)).child("↻ Réessayer");
   switch (panel.kind) {
     case "noterminal": return v.child(message("Pas de terminal", t));
     case "none": return v.child(message("Pas de repo GitHub", t));
     case "nobranch": return v.child(message("Pas de branche", t));
-    case "nopr": return v.child(message(`Pas de PR pour ${panel.branch}`, t));
-    case "error": return v.child(message(panel.message, t)).child(refresh);
+    case "nopr": return v.child(message(noPrMessage(panel), t)).child(h_flex().items_center().gap(8).px(10)
+      .when(!panel.merged, (r) => r.child(button("pr-push", "Créer la PR", t, () => actions.push())))
+      .child(retry(t, actions)));
+    case "error": return v.child(message(panel.message, t)).child(retry(t, actions));
     default: return v.children(panel.prs.map((pr) => prView(pr, t, actions)));
   }
 };

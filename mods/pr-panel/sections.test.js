@@ -1,7 +1,7 @@
 // Run: node mods/pr-panel/sections.test.js — sections.js rendered against fake.js (ids and on_click kept).
 import assert from "node:assert/strict";
 import { fake, reset } from "./fake.js";
-const { panelBody } = await import("./sections.js");
+const { panelBody, noPrMessage } = await import("./sections.js");
 
 const prOf = (o = {}) => ({
   number: 7, title: "t", url: "https://github.com/o/r/pull/7", status: "Ouverte",
@@ -10,7 +10,7 @@ const prOf = (o = {}) => ({
   discussion: { me: "me", threads: [], notes: [], pending: 0 }, body: null, ...o,
 });
 let launched;
-const actions = { busy: () => false, open() {}, menu() {}, refresh() {}, isOpen: () => false, toggle() {},
+const actions = { busy: () => false, open() {}, menu() {}, refresh: () => launched.push("refresh"), push: () => launched.push("push"), isOpen: () => false, toggle() {},
   agent: (n, kind) => launched.push([n, kind]) };
 const render = (...prs) => { reset(() => ({ code: 0, stdout: "", stderr: "" })); launched = []; panelBody({ kind: "prs", prs }, {}, actions); };
 const click = (id) => fake.clicks[id]({}, {});
@@ -44,5 +44,45 @@ assert.ok(!fake.ids.includes("pr-switch-9"));
 render(prOf({ number: 1 }), prOf({ number: 2 }));
 click("pr-switch-1"); click("pr-switch-2");
 assert.deepEqual(launched, [[1, "switch"], [2, "switch"]]);
+
+// states without a PR: no pr-push
+const renderPanel = (panel) => { reset(() => ({ code: 0, stdout: "", stderr: "" })); launched = []; panelBody(panel, {}, actions); };
+for (const panel of [{ kind: "noterminal" }, { kind: "none" }, { kind: "nobranch" }, { kind: "error", message: "boom" }, { kind: "prs", prs: [prOf()] }]) {
+  renderPanel(panel);
+  assert.ok(!fake.ids.includes("pr-push"), panel.kind);
+}
+
+// only error has pr-retry
+for (const panel of [{ kind: "noterminal" }, { kind: "none" }, { kind: "nobranch" }]) {
+  renderPanel(panel);
+  assert.ok(!fake.ids.includes("pr-retry"), panel.kind);
+}
+renderPanel({ kind: "error", message: "boom" });
+assert.ok(fake.ids.includes("pr-retry"));
+
+// nopr: Créer la PR and Réessayer
+renderPanel({ kind: "nopr", branch: "feat/x", merged: null });
+assert.ok(fake.ids.includes("pr-push"));
+click("pr-push"); click("pr-retry");
+assert.deepEqual(launched, ["push", "refresh"]);
+// nopr: two clicks, two launches
+renderPanel({ kind: "nopr", branch: "feat/x", merged: null });
+click("pr-push"); click("pr-push");
+assert.deepEqual(launched, ["push", "push"]);
+// nopr merged: Réessayer, no button
+renderPanel({ kind: "nopr", branch: "feat/x", merged: 12 });
+assert.ok(!fake.ids.includes("pr-push"));
+click("pr-retry");
+assert.deepEqual(launched, ["refresh"]);
+// nopr while loading: Chargement… instead of Réessayer, button kept
+for (const merged of [null, 12]) {
+  reset(() => ({ code: 0, stdout: "", stderr: "" }));
+  panelBody({ kind: "nopr", branch: "feat/x", merged }, {}, { ...actions, busy: () => true });
+  assert.ok(!fake.ids.includes("pr-retry"), String(merged));
+  assert.equal(fake.ids.includes("pr-push"), merged === null);
+}
+// noPrMessage
+assert.equal(noPrMessage({ kind: "nopr", branch: "feat/x", merged: null }), "Pas de PR pour feat/x");
+assert.equal(noPrMessage({ kind: "nopr", branch: "feat/x", merged: 12 }), "PR #12 de feat/x fusionnée");
 
 console.log("sections.test.js ok");

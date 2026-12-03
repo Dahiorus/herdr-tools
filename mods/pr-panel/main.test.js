@@ -20,6 +20,15 @@ assert.ok(fake.calls.length > 0, "render starts loading the focused terminal's P
 assert.equal(notified, 1, "load's answer notifies once, after render");
 assert.deepEqual(w.panel, { kind: "none" });
 assert.equal(w.busy, false, "the ↻ stops once the answer lands");
+{ // click Créer la PR: the followed target
+  reset(() => ({ code: 0, stdout: "", stderr: "" }));
+  w.panel = { kind: "nopr", branch: "fix/x", merged: null };
+  w.render(cx);
+  fake.clicks["pr-push"]({}, cx); fake.clicks["pr-push"]({}, cx);
+  await new Promise((r) => setImmediate(r));
+  const tab = ["herdr-app", "do", "tab.new", "--space", "s1", "--folder", "/repo", "--name", "fix/x", "--argv", '["claude"]', "--task", "/pr push"];
+  assert.deepEqual(fake.calls, [tab, tab]);
+}
 { // agent: switch — the tab, then the toast when tab.new fails
   reset(() => ({ code: 0, stdout: "", stderr: "" }));
   const panel = new PrPanel();
@@ -28,6 +37,16 @@ assert.equal(w.busy, false, "the ↻ stops once the answer lands");
   assert.equal(fake.toasts.length, 0);
   reset(() => ({ code: 1, stdout: '{"error":"no such space"}', stderr: "" }));
   await panel.agent(7, "switch", { space: "s1", cwd: "/repo" });
+  assert.deepEqual(fake.toasts, [{ title: "Agent non lancé", body: "no such space", level: "error" }]);
+}
+{ // push: tab named after the branch, then the toast when tab.new fails
+  reset(() => ({ code: 0, stdout: "", stderr: "" }));
+  const panel = new PrPanel();
+  await panel.push({ space: "s1", cwd: "/repo", branch: "feat/x" });
+  assert.deepEqual(fake.calls[0], ["herdr-app", "do", "tab.new", "--space", "s1", "--folder", "/repo", "--name", "feat/x", "--argv", '["claude"]', "--task", "/pr push"]);
+  assert.equal(fake.toasts.length, 0);
+  reset(() => ({ code: 1, stdout: '{"error":"no such space"}', stderr: "" }));
+  await panel.push({ space: "s1", cwd: "/repo", branch: "feat/x" });
   assert.deepEqual(fake.toasts, [{ title: "Agent non lancé", body: "no such space", level: "error" }]);
 }
 console.log("main.test.js ok");

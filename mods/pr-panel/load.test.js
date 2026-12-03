@@ -25,6 +25,7 @@ const fake = (answers = {}, origin = "git@github.com:acme/app.git") => {
 };
 const ok = (v) => ({ code: 0, stdout: JSON.stringify(v), stderr: "" });
 const MAIN = "--json " + PR_FIELDS;
+const MERGED = "--state merged";
 const load = (f, o = {}) => loadPanel({ cwd: "/r", branch: "feat/x", on: "vps", run: f.run, readProfiles: async () => null, ...o });
 
 const focused = { pane: "p1", space: "s1" };
@@ -60,10 +61,38 @@ for (const branch of [null, ""]) {
   assert.equal(f.calls.filter((c) => c.cmd !== "git").length, 0);
 }
 // nopr
-assert.deepEqual(await load(fake({ [MAIN]: ok([]) })), { kind: "nopr", branch: "feat/x" });
+assert.deepEqual(await load(fake({ [MAIN]: ok([]), [MERGED]: ok([]) })), { kind: "nopr", branch: "feat/x", merged: null });
 // error
 assert.deepEqual(await load(fake({ [MAIN]: { code: 1, stdout: "", stderr: "\nHTTP 401: Bad credentials\nx" } })),
   { kind: "error", message: "HTTP 401: Bad credentials" });
+// merged PR of the repo
+{
+  const f = fake({ [MAIN]: ok([]), [MERGED]: ok([{ number: 12, isCrossRepository: false }]) });
+  assert.deepEqual(await load(f), { kind: "nopr", branch: "feat/x", merged: 12 });
+  assert.deepEqual(f.calls.at(-1).args.slice(-10), ["pr", "list", "--repo", "acme/app", "--head", "feat/x", "--state", "merged", "--json", "number,isCrossRepository"]);
+}
+// merged PR of a fork only
+assert.deepEqual(await load(fake({ [MAIN]: ok([]), [MERGED]: ok([{ number: 5, isCrossRepository: true }]) })), { kind: "nopr", branch: "feat/x", merged: null });
+// fork then repo merged PR
+assert.deepEqual(await load(fake({ [MAIN]: ok([]), [MERGED]: ok([{ number: 5, isCrossRepository: true }, { number: 12, isCrossRepository: false }]) })), { kind: "nopr", branch: "feat/x", merged: 12 });
+// merged search fails
+assert.deepEqual(await load(fake({ [MAIN]: ok([]), [MERGED]: { code: 1, stdout: "", stderr: "boom" } })), { kind: "nopr", branch: "feat/x", merged: null });
+assert.deepEqual(await load(fake({ [MAIN]: ok([]), [MERGED]: { code: 0, stdout: "pas du json", stderr: "" } })), { kind: "nopr", branch: "feat/x", merged: null });
+assert.deepEqual(await load(fake({ [MAIN]: ok([]), [MERGED]: { ...ok([{ number: 12, isCrossRepository: false }]), code: 1 } })), { kind: "nopr", branch: "feat/x", merged: null });
+// merged search rejects
+assert.deepEqual(await load(fake({ [MAIN]: ok([]), [MERGED]: () => { throw new Error("injoignable"); } })), { kind: "nopr", branch: "feat/x", merged: null });
+// main: no merged search
+{
+  const f = fake({ [MAIN]: ok([]), [MERGED]: ok([{ number: 12, isCrossRepository: false }]) });
+  assert.deepEqual(await load(f, { branch: "main" }), { kind: "nopr", branch: "main", merged: null });
+  assert.ok(!f.calls.some((c) => c.args.includes("merged")));
+}
+// open PR: no merged search
+{
+  const f = fake({ [MERGED]: ok([{ number: 12, isCrossRepository: false }]) });
+  assert.equal((await load(f)).kind, "pr");
+  assert.ok(!f.calls.some((c) => c.args.includes("merged")));
+}
 // deux PR
 const two = await load(fake({ [MAIN]: ok([pr(7), pr(8)]) }));
 assert.deepEqual(two.prs.map((p) => p.number), [7, 8]);
@@ -100,7 +129,7 @@ const on = fake();
 await load(on);
 assert.ok(on.calls.every((c) => c.opts.on === "vps" && c.opts.cwd === "/r"));
 // PR de fork ignorée
-assert.deepEqual(await load(fake({ [MAIN]: ok([pr(7, { isCrossRepository: true })]) })), { kind: "nopr", branch: "feat/x" });
+assert.deepEqual(await load(fake({ [MAIN]: ok([pr(7, { isCrossRepository: true })]), [MERGED]: ok([]) })), { kind: "nopr", branch: "feat/x", merged: null });
 const mixed = await load(fake({ [MAIN]: ok([pr(7, { isCrossRepository: true }), pr(8)]) }));
 assert.deepEqual(mixed.prs.map((p) => p.number), [8]);
 // run rejette

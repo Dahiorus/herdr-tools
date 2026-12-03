@@ -62,6 +62,17 @@ function prOf(p, answer, me, asked) {
 
 const prsOf = (list, answers, me, reviewAsked) => list.map((p, i) => prOf(p, answers[i], me, reviewAsked.has(p.number)));
 
+// Number of the branch's merged PR of the repo itself (not a fork's), else null. Never rejects: a failed search is "no PR".
+async function mergedOf(gh, repo, branch) {
+  if (branch === "main") return null;
+  try {
+    const r = await gh(["pr", "list", "--repo", repo, "--head", branch, "--state", "merged", "--json", "number,isCrossRepository"]);
+    return r.code === 0 ? (JSON.parse(r.stdout).find((p) => !p.isCrossRepository)?.number ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function load({ cwd, branch, on, run, readProfiles }) {
   const opts = { cwd, on };
   const origin = await run("git", ["remote", "get-url", "origin"], opts);
@@ -75,7 +86,7 @@ async function load({ cwd, branch, on, run, readProfiles }) {
   const main = await gh(["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--json", PR_FIELDS]);
   if (main.code !== 0) return { kind: "error", message: firstStderrLine(main) };
   const list = JSON.parse(main.stdout).filter((p) => !p.isCrossRepository);
-  if (!list.length) return { kind: "nopr", branch };
+  if (!list.length) return { kind: "nopr", branch, merged: await mergedOf(gh, repo, branch) };
   const [reviewAsked, answers] = await fetchExtras(gh, list, repo, branch);
   const { me, error: meError } = await loginOf(answers, gh);
   if (meError) return { kind: "error", message: meError };

@@ -68,7 +68,7 @@ jamais le reste à faire (seule la skill `/todo` le tient) ; un numéro de tâch
 
 Responsabilité : montrer en continu, à droite de la fenêtre, où en est la PR courante (statut, approbations, ma
 relecture demandée, CI, Sonar, fils et commentaires, description), l'ouvrir dans le navigateur ou lancer le travail
-dessus (relire, traiter les retours, reprendre une PR, squash, merge, et les autres actions `/pr` du menu ⋯) · Dans le code : `mods/pr-panel/` · Dépend de : Start work (noyau partagé : les
+dessus (relire, traiter les retours, reprendre une PR, squash, merge, et les autres actions `/pr` du menu ⋯) ; sans PR courante, créer la PR · Dans le code : `mods/pr-panel/` · Dépend de : Start work (noyau partagé : les
 règles de PR de `github.js`, `profile.js`, `start.js`, `actions.js`, recopiées dans `mods/pr-panel/` et gardées identiques par `copies.test.js` ; mêmes termes, mêmes sens), GitHub (en aval, via `gh`),
 profils Claude (en aval, `~/.claude/profiles.json`, pour le compte `gh`), Herdr (en aval : `focused()` pour le terminal
 suivi, `tab.new` pour l'onglet de l'agent)
@@ -85,6 +85,8 @@ attente, Commentaire hors fil, Retours, Relire, Traiter les retours, Ouvrir, Lan
 | CI | Ensemble des checks de la PR courante hors Sonar, résumé en nombres d'échecs, en cours et réussis | `checksOf(...).ci` | pipeline, build |
 | Analyse Sonar | Check de la PR dont le nom contient « sonar » (casse ignorée) ; montrée à part de la CI, absente si le repo n'en a pas | `checksOf(...).sonar` | quality gate (Sonar peut rapporter une analyse sans porte qualité) |
 | Reprendre une PR | Ici : lancer le travail sur la PR courante quand c'est une de mes PR (avec ou sans fil en attente), par le bouton « Reprendre » de la ligne « Travailler » ; agent sur `/pr <n> switch`, dans le dossier du terminal suivi, où la branche est déjà extraite | `actions.agent(n, "switch")`, `workRow` (`sections.js`) | ouvrir (réservé au navigateur), checkout, basculer |
+| Créer la PR | Lancer le travail sur la branche courante quand elle n'a ni PR courante ni PR fusionnée (sur `main` : sans PR courante, la PR fusionnée n'y est pas cherchée) : agent sur `/pr push`, dans le dossier du terminal suivi, qui pousse ses commits et crée la PR (depuis `main`, crée d'abord sa branche ; depuis `main` sans commit en avance ni modification en cours, dit qu'il n'y a rien à pousser) | bouton `pr-push` du cas `nopr` (`panelBody`, `sections.js`), `actions.push` | ouvrir une PR (ouvrir est réservé au navigateur), publier, pousser la branche |
+| PR fusionnée | PR de la branche courante, du repo (pas d'un fork), à l'état `MERGED` sur GitHub ; hors `main` (jamais cherchée sur `main`), elle masque « Créer la PR » | `merged` du cas `nopr` (`load.js`) | PR fermée (une PR fermée sans fusion ne compte pas) |
 | Description de PR | Texte (markdown) que l'auteur a écrit dans le corps de la PR | `body` | résumé, détail |
 
 Invariants : le panneau ne modifie rien sur GitHub (ni avis, ni réponse, ni fusion) ; il suit le dernier terminal
