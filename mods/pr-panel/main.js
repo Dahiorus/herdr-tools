@@ -34,11 +34,17 @@ export default class PrPanel extends View {
     });
   }
 
-  // Relire / Retours / Reprendre / Squash / Merge and the ⋯ menu: an agent tab on the PR; the toast is Start work's.
-  async agent(n, kind, target = this.target) {
-    const error = await launchAgent(`#${n}`, target.space, target.cwd, `/pr ${n} ${kind}`);
+  // An agent tab; the toast is Start work's.
+  async launch(name, task, target) {
+    const error = await launchAgent(name, target.space, target.cwd, task);
     if (error) notify({ title: "Agent non lancé", body: error, level: "error" });
   }
+
+  // Relire / Retours / Reprendre / Squash / Merge and the ⋯ menu: an agent tab on the PR.
+  agent(n, kind, target = this.target) { return this.launch(`#${n}`, `/pr ${n} ${kind}`, target); }
+
+  // Créer la PR: an agent tab named after the branch runs /pr push.
+  push(target = this.target) { return this.launch(target.branch, "/pr push", target); }
 
   async open(url) {
     const error = await openUrl(url, window().platform);
@@ -58,7 +64,7 @@ export default class PrPanel extends View {
     const actions = { refresh: (cx) => { if (this.target) this.load(cx, false); cx.notify(); },
       menu: (pr) => openOverlay({ mod: "pr-panel", kind: "popup", width: 240, height: 10 + 31 * menuOf(pr).length,
         props: { menu: { number: pr.number, mine: pr.mine, space: this.target.space, cwd: this.target.cwd } } }),
-      busy: () => this.busy, agent: (n, k) => this.agent(n, k), open: (u) => this.open(u),
+      busy: () => this.busy, agent: (n, k) => this.agent(n, k), push: () => this.push(), open: (u) => this.open(u),
       isOpen: (n) => this.checksOpen.has(n),
       toggle: (n, cx) => { this.checksOpen.delete(n) || this.checksOpen.add(n); cx.notify(); } };
     return panelBody(this.target ? this.panel : { kind: "noterminal" }, theme(), actions);
