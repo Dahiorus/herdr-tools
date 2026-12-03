@@ -59,7 +59,8 @@
     "ctrl-shift-z": "pane.zoom",
     "ctrl-shift-l": "layout.switch",
     "f2": "tab.rename",
-    "shift-f2": "space.rename"
+    "shift-f2": "space.rename",
+    "ctrl-shift-g": "mod.open:pr-inbox"
   },
   "layout:my-main": {
     "ctrl-shift-g": "my-tabs.pr"

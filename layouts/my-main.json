@@ -175,6 +175,16 @@
         }
       ],
       "resizable": false
+    },
+    {
+      "id": "ba1cd51dec61161abafb43a6982f1e560",
+      "type": "block",
+      "content": {
+        "mod": "pr-agents"
+      },
+      "size": {
+        "px": 420
+      }
     }
   ],
   "background": "canvas",
