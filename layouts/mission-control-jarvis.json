@@ -1,0 +1,258 @@
+{
+  "id": "root",
+  "type": "column",
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    14
+  ],
+  "theme": "mission-control-jarvis",
+  "background": {
+    "gradient": [
+      "#06121f",
+      "#02050a"
+    ],
+    "angle": 160
+  },
+  "terminal_padding": [
+    14,
+    12
+  ],
+  "preview": "layouts/mission-control-jarvis.svg",
+  "children": [
+    {
+      "id": "mc-topbar",
+      "type": "block",
+      "size": {
+        "px": 42
+      },
+      "window_drag": true,
+      "content": {
+        "mod": "tabs"
+      }
+    },
+    {
+      "id": "mc-body",
+      "type": "row",
+      "divider": {
+        "width": 1,
+        "color": "border"
+      },
+      "children": [
+        {
+          "id": "sidebar",
+          "type": "column",
+          "size": {
+            "px": 220
+          },
+          "min": 200,
+          "max": 480,
+          "background": "chrome",
+          "resizable": false,
+          "children": [
+            {
+              "id": "mc-rail-lists",
+              "type": "column",
+              "divider": {
+                "width": 1,
+                "color": "border"
+              },
+              "children": [
+                {
+                  "id": "mc-spaces",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 32,
+                  "content": {
+                    "mod": "spaces"
+                  }
+                },
+                {
+                  "id": "mc-agents",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 32,
+                  "content": {
+                    "mod": "agents"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "mc-rail-footer",
+              "type": "block",
+              "size": {
+                "px": 69
+              },
+              "content": {
+                "mod": "workspace-chrome",
+                "props": {
+                  "footer": true
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "mc-main",
+          "type": "row",
+          "padding": 8,
+          "gap": 8,
+          "children": [
+            {
+              "id": "mc-terminals",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 8,
+                  "radius": 10,
+                  "background": "background",
+                  "lone": true,
+                  "border": {
+                    "width": 1,
+                    "color": "#0e3049"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "#38d6ff"
+                  },
+                  "header": {
+                    "content": {
+                      "mod": "pane"
+                    },
+                    "height": 30,
+                    "position": "top",
+                    "reveal": "always"
+                  }
+                }
+              }
+            },
+            {
+              "id": "jarvis-stack",
+              "type": "stack",
+              "header": {
+                "content": {
+                  "mod": "jarvis-stack-tabs",
+                  "props": {
+                    "stack": "jarvis-stack",
+                    "labels": {
+                      "jarvis-hud": "HUD",
+                      "jira": "Jira",
+                      "github": "Issues",
+                      "sessions": "Sessions",
+                      "pr-panel": "PR"
+                    }
+                  }
+                },
+                "height": 34
+              },
+              "active": "jarvis-hud",
+              "size": {
+                "px": 380
+              },
+              "min": 320,
+              "max": 900,
+              "radius": 10,
+              "border": {
+                "width": 1,
+                "color": "#0e3049"
+              },
+              "children": [
+                {
+                  "id": "jarvis-hud",
+                  "type": "block",
+                  "content": {
+                    "mod": "mission-control-jarvis",
+                    "props": {
+                      "view": "hud"
+                    }
+                  }
+                },
+                {
+                  "id": "jira",
+                  "type": "block",
+                  "content": {
+                    "mod": "mission-control-jira",
+                    "props": {
+                      "view": "panel",
+                      "hideHeader": true
+                    }
+                  }
+                },
+                {
+                  "id": "github",
+                  "type": "block",
+                  "content": {
+                    "mod": "mission-control-github",
+                    "props": {
+                      "view": "issues",
+                      "hideHeader": true
+                    }
+                  }
+                },
+                {
+                  "id": "pr-panel",
+                  "type": "block",
+                  "content": {
+                    "mod": "pr-panel",
+                    "props": {
+                      "look": "jarvis"
+                    }
+                  }
+                },
+                {
+                  "id": "sessions",
+                  "type": "block",
+                  "content": {
+                    "mod": "mission-control-sessions",
+                    "props": {
+                      "hideHeader": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "panel",
+              "type": "column",
+              "hidden": true,
+              "size": {
+                "px": 360
+              },
+              "min": 280,
+              "max": 900,
+              "children": [
+                {
+                  "id": "panel-body",
+                  "type": "stack",
+                  "active": "files",
+                  "children": [
+                    {
+                      "id": "files",
+                      "type": "block",
+                      "content": {
+                        "mod": "files"
+                      }
+                    },
+                    {
+                      "id": "changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "changes"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

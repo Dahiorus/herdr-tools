@@ -14,7 +14,10 @@ au `.gitignore` par une ligne `!/mods/<nom>/`.
 | `mods/start-work/` | PR, issues et tickets Jira (ou tâches du reste à faire) du repo courant (`ctrl-shift-i`) |
 | `mods/pr-panel/` | la PR de la branche du terminal focalisé, en onglet de la colonne de Files et Changes (`ctrl-shift-g`) |
 | `mods/my-tabs/` | clone de `tabs` : la barre d'onglets avec le bouton PR |
-| `layouts/my-main.json` | clone de `main` qui pose le panneau PR dans la pile de Files et Changes, et le bloc `pr-agents` à droite (`ctrl-shift-r` l'affiche ou le masque ; mod installé à part, hors du dépôt) |
+| `layouts/my-main.json` | clone de `main` qui pose le panneau PR dans la pile de Files et Changes, et le bloc `pr-agents` à droite (`ctrl-shift-r` l'affiche ou le masque ; raccourci global : dans un layout sans ce bloc, Herdr le refuse avec une erreur ; mod installé à part, hors du dépôt) |
+| `layouts/mission-control-jarvis.json` | le layout Jarvis : HUD, Jira, Issues, PR et Sessions en onglets à droite |
+| `mods/mission-control-{jarvis,jira,github,sessions}/`, `themes/mission-control-jarvis*.json` | les mods et thèmes de Mission Control (tiers, MIT), adaptés à mes skills |
+| `mods/jarvis-stack-tabs/` | les onglets nommés de la colonne Jarvis |
 
 ## Start work
 
@@ -83,13 +86,35 @@ Le panneau suit le terminal focalisé (son dossier et sa branche, lus dans Herdr
 - « Fils et commentaires » : une carte par fil non résolu (bandeau `fichier:ligne`, « à toi » sur mes PR quand il attend ma réponse, un message par ligne, auteur en gras), puis une carte « Hors fil », bots en gris ; sur mes PR, « n en attente » et le bouton « Retours » (`/pr <n> comments`) quand un fil attend ma réponse ; « Fils non récupérés » si le chargement a échoué ;
 - « Description » (Markdown en 13 px, ou « Pas de description »). Les shortcodes GitHub (`:heavy_check_mark:`, gitmoji compris) y deviennent des emoji, comme dans les commentaires.
 
-Dans le layout `mission-control-jarvis` (hors du dépôt), le bloc reçoit `"props": { "look": "jarvis" }` : mêmes sections et mêmes boutons, en cartes du HUD (titres en Orbitron, boutons à contour), aux couleurs du thème. `ctrl-shift-g` y affiche l'onglet PR (section `layout:mission-control-jarvis` de `keys.json`), sans le refermer. Sans cette prop, le rendu ne change pas.
+Dans le layout `mission-control-jarvis`, le bloc reçoit `"props": { "look": "jarvis" }` : mêmes sections et mêmes boutons, en cartes du HUD (titres en Orbitron, boutons à contour), aux couleurs du thème. `ctrl-shift-g` y affiche l'onglet PR (section `layout:mission-control-jarvis` de `keys.json`), sans le refermer. Sans cette prop, le rendu ne change pas.
 
 Autres états : « Pas de terminal » (aucun terminal n'a encore eu le focus), « Chargement… » (pas sur un simple changement de dossier : la PR affichée reste jusqu'à la réponse), « Pas de repo GitHub », « Pas de branche », « Pas de PR pour `<branche>` » (avec le bouton « Créer la PR », qui lance `/pr push` dans un nouvel onglet nommé d'après la branche, et « ↻ Réessayer »), « PR #<n> de `<branche>` fusionnée » (sans bouton, avec « ↻ Réessayer ») quand la branche, hors `main`, a une PR fusionnée, et un message d'erreur avec « ↻ Réessayer » (dont « Compte GitHub introuvable : … » quand ni GraphQL ni `gh api user` ne disent qui tu es). Le rafraîchissement se fait au changement de terminal, de dossier ou de branche, sur `↻`, et toutes les 120 s tant que la fenêtre est visible. Le panneau n'écrit rien sur GitHub.
 
 Le compte `gh` est choisi comme pour Start work : celui du profil `/profile` dont les `owners` contiennent le propriétaire du repo, sinon le compte actif. `git` et `gh` tournent sur la machine de l'espace du terminal.
 
 Herdr refuse qu'un mod importe hors de son dossier. `mods/pr-panel/` contient donc des copies de `profile.js`, `github.js`, `start.js` et `actions.js` de `mods/start-work/`, pas une dépendance. `node mods/pr-panel/copies.test.js` échoue dès qu'une copie diffère de son original : après un changement dans start-work, recopier le fichier (`cp mods/start-work/<fichier> mods/pr-panel/`). `actions.js` porte les appels à `herdr` (lancer l'agent, ouvrir une URL). Les autres tests : `node mods/pr-panel/pr.test.js` et `node mods/pr-panel/load.test.js`.
+
+## Layout Jarvis
+
+`patches/mission-control.sh` installe ses mods, puis `herdr-app do layout.switch --name mission-control-jarvis` l'affiche. Il vient de [herdr-mission-control](https://github.com/CiprianSpiridon/herdr-mission-control) (commit `5942846`, licence MIT dans `patches/mission-control.LICENSE`, police Orbitron sous OFL). Seuls le HUD, Jira, GitHub et Sessions sont repris ; l'onglet PR est `pr-panel`.
+
+Mes adaptations de code portent le commentaire « Adapté localement » (`grep -rni "adapté localement" mods`) ; le layout et le `place` des `mod.json` changent aussi, sans commentaire :
+
+- HUD : le ▶ d'un ticket le passe « En cours » puis lance `/bugfix` ou `/feature` selon son type, avec les règles de Start work ; le ▶ d'une PR propose les actions de `/pr`. Pas de worktree créé, l'agent s'ouvre sur le dépôt lié. Les PR viennent de tous les comptes `gh` liés ;
+- onglet Jira : Claude reçoit `/bugfix` ou `/feature` selon le type du ticket, une epic est refusée, et le statut du ticket ne change pas ;
+- onglet Issues : Claude reçoit toujours `/bugfix` ; le paramètre `after` des liens de pagination de GitHub est accepté ;
+- dans ces deux onglets, les autres agents gardent la consigne d'origine. Avec le mapping `acli` ci-dessous, ils lisent dans l'onglet Jira le type du ticket à la place de sa description ;
+- Sessions : les sous-agents de Claude ne sont pas listés.
+
+Le code de Mission Control n'est pas dans ce dépôt. `patches/mission-control.sh` le télécharge à une version fixe, applique mes adaptations (`patches/mission-control.patch`) et installe les quatre mods, les thèmes et l'aperçu du layout. Il recopie aussi `start.js`, `github.js` et `actions.js` depuis `mods/start-work/`, dont `skills.js` a besoin : le relancer quand l'un d'eux change.
+
+- Modifier un fichier de Mission Control : le changer dans `mods/`, puis `patches/mission-control.sh save` et commiter le patch. Git ne voit pas ces fichiers : `patches/mission-control.sh check` liste ceux qui diffèrent du patch.
+- Passer à une nouvelle version : changer `REV` dans le script et le relancer. Si le patch ne s'applique plus, rien n'est installé ; le reporter à la main, puis `save`.
+- Réinstaller remplace les fichiers modifiés : lancer `check` avant, et `save` pour garder un changement. Les versions remplacées vont dans un dossier de `/tmp`, dont le script affiche le chemin.
+- Désinstaller : passer sur un autre layout, puis `rm -r mods/mission-control-* themes/mission-control-jarvis*.json layouts/mission-control-jarvis.svg`. Annuler le commit ne suffit pas, git ne suit pas ces fichiers.
+- Tests, une fois les mods installés : `node mods/mission-control-jarvis/skills.test.js` (règles et copies) et `node mods/mission-control-jarvis/adaptations.test.js` (lecture par `acli`, comptes `gh`, consignes des onglets Jira et Issues, pagination des issues, sous-agents dans Sessions).
+
+Les dépôts, comptes et projets liés sont dans `mission-control/config.json`, hors du dépôt : à refaire sur chaque machine depuis les réglages des onglets Jira et Issues. Une connexion Jira par `acli` (`"kind": "cli"`) doit associer `"body": "fields.issuetype.name"` dans `mapping.fields` : l'onglet Jira y lit le type du ticket. Sans ce mapping, ou avec une connexion par API, il lit la description à la place : il refuse de lancer Claude, sauf si elle tient en une ligne de 30 caractères ou moins, prise alors pour le type. Le HUD lit le type dans les deux cas.
 
 ## Sur une autre machine
 

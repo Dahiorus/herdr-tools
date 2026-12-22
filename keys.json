@@ -60,14 +60,21 @@
     "ctrl-shift-l": "layout.switch",
     "f2": "tab.rename",
     "shift-f2": "space.rename",
-    "ctrl-shift-g": "mod.open:pr-inbox"
+    "ctrl-shift-g": "mod.open:pr-inbox",
+    "ctrl-shift-r": "layout.toggle:pr-agents"
   },
   "layout:my-main": {
     "ctrl-shift-g": "my-tabs.pr",
     "ctrl-shift-r": "layout.toggle:pr-agents"
   },
   "layout:mission-control-jarvis": {
-    "ctrl-shift-g": { "command": "layout.select", "args": { "stack": "jarvis-stack", "child": "pr-panel" } }
+    "ctrl-shift-g": {
+      "command": "layout.select",
+      "args": {
+        "stack": "jarvis-stack",
+        "child": "pr-panel"
+      }
+    }
   },
   "terminal": {
     "ctrl-backspace": "send:\u0017",
