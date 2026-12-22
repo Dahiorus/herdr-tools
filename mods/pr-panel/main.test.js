@@ -49,4 +49,14 @@ assert.equal(w.busy, false, "the ↻ stops once the answer lands");
   await panel.push({ space: "s1", cwd: "/repo", branch: "feat/x" });
   assert.deepEqual(fake.toasts, [{ title: "Agent non lancé", body: "no such space", level: "error" }]);
 }
+{ // props.look: the HUD only on "jarvis"
+  const panel = new PrPanel();
+  panel.init({}, makeCx());
+  for (const [look, hud] of [["jarvis", true], [undefined, false], ["autre", false]]) {
+    reset(() => ({ code: 0, stdout: "", stderr: "" }));
+    fake.props = { look };
+    panel.render(makeCx());
+    assert.equal(fake.fonts.includes("Orbitron"), hud, String(look));
+  }
+}
 console.log("main.test.js ok");

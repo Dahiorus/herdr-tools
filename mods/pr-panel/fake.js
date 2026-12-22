@@ -8,14 +8,14 @@ registerHooks({
 });
 
 // respond(cmd, args, opts) → {code, stdout, stderr} or throws (exec rejects).
-export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, files: {}, reads: [], writes: [], focused: null, panes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
-export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, files, reads: [], writes: [], focused: null, panes: [], respond });
+export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files: {}, reads: [], writes: [], focused: null, panes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
+export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files, reads: [], writes: [], focused: null, panes: [], respond });
 
 // herdr
 export const exec = async (cmd, args, opts) => { fake.calls.push([cmd, ...args]); return fake.respond(cmd, args, opts); };
 export const notify = (n) => fake.toasts.push(n);
 export const closeOverlay = (id) => fake.closed.push(id);
-export const props = () => ({ overlay: "ov" });
+export const props = () => fake.props;
 export const window = () => ({ platform: "linux" });
 export const theme = () => ({});
 export const checking = () => true;
@@ -29,11 +29,11 @@ export const writeTextFile = async (path, text) => { fake.writes.push([path, tex
 export const [focused, panes, spaces, home, appHome] = [() => fake.focused, () => fake.panes, () => [], () => "/home", () => "/app"];
 export const [run, openOverlay] = [() => {}, () => "ov2"];
 
-// gpui-kit / gpui-base: any element chain works; the root's on_key_down and on_action handlers, .id(...) arguments, on_click handlers by the id set before them, on_hover handlers and invisible() calls are kept; child(null | undefined) throws, as in the runtime; when() runs its callback if true.
+// gpui-kit / gpui-base: any element chain works; the root's on_key_down and on_action handlers, .id(...) arguments, on_click handlers by the id set before them, on_hover handlers, font_family names and invisible() calls are kept; child(null | undefined) throws, as in the runtime; when() runs its callback if true.
 const el = new Proxy(function () {}, {
   get: (_t, k) => (typeof k === "symbol" ? undefined : k === "on_key_down" ? (h) => { fake.keyDown = h; return el; }
     : k === "on_action" ? (a, h) => { fake.actions[a] = h; return el; }
-    : k === "id" ? (x) => { fake.ids.push(x); return el; } : k === "on_click" ? (h) => { fake.clicks[fake.ids.at(-1)] = h; return el; } : k === "on_hover" ? (h) => { fake.hovers.push(h); return el; }
+    : k === "id" ? (x) => { fake.ids.push(x); return el; } : k === "on_click" ? (h) => { fake.clicks[fake.ids.at(-1)] = h; return el; } : k === "font_family" ? (f) => { fake.fonts.push(f); return el; } : k === "on_hover" ? (h) => { fake.hovers.push(h); return el; }
     : k === "child" ? (c) => { if (c == null) throw new Error("child(value) expects an element, a string, or an entity"); return el; } : k === "invisible" ? () => { fake.hidden++; return el; } : k === "when" ? (c, f) => { if (c) f(el); return el; } : () => el),
   apply: () => el,
 });
