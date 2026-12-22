@@ -14,7 +14,7 @@ au `.gitignore` par une ligne `!/mods/<nom>/`.
 | `mods/start-work/` | PR, issues et tickets Jira (ou tâches du reste à faire) du repo courant (`ctrl-shift-i`) |
 | `mods/pr-panel/` | la PR de la branche du terminal focalisé, en onglet de la colonne de Files et Changes (`ctrl-shift-g`) |
 | `mods/my-tabs/` | clone de `tabs` : la barre d'onglets avec le bouton PR |
-| `layouts/my-main.json` | clone de `main` qui pose le panneau PR dans la pile de Files et Changes |
+| `layouts/my-main.json` | clone de `main` qui pose le panneau PR dans la pile de Files et Changes, et le bloc `pr-agents` à droite (`ctrl-shift-r` l'affiche ou le masque ; mod installé à part, hors du dépôt) |
 
 ## Start work
 

@@ -64,7 +64,7 @@
         }
       ],
       "size": {
-        "px": 268
+        "px": 316
       },
       "min": 44,
       "max": 480,
@@ -149,15 +149,14 @@
                       }
                     }
                   ],
-                  "active": "files"
+                  "active": "pr-panel"
                 }
               ],
               "size": {
-                "px": 368
+                "px": 378
               },
               "min": 280,
-              "max": 900,
-              "hidden": true
+              "max": 900
             }
           ],
           "padding": 8,
@@ -177,17 +176,22 @@
       "resizable": false
     },
     {
-      "id": "ba1cd51dec61161abafb43a6982f1e560",
+      "id": "pr-agents",
       "type": "block",
       "content": {
         "mod": "pr-agents"
       },
       "size": {
         "px": 420
-      }
+      },
+      "hidden": true
     }
   ],
   "background": "canvas",
+  "theme": {
+    "light": "paper",
+    "dark": "ink"
+  },
   "terminal_padding": [
     14,
     12
