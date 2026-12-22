@@ -4,7 +4,7 @@ import { View } from "gpui-kit";
 import { exec, focused, panes, spaces, readTextFile, home, window, checking, notify, theme, run, props, openOverlay, closeOverlay } from "herdr";
 import { launchAgent, openUrl } from "./actions.js";
 import { targetOf, latestOf, loadPanel, resetsPanel } from "./load.js";
-import { panelBody, menuBody } from "./sections.js";
+import { panelBody, menuBody, hudTheme } from "./sections.js";
 import { menuOf } from "./pr.js";
 
 export default class PrPanel extends View {
@@ -67,6 +67,6 @@ export default class PrPanel extends View {
       busy: () => this.busy, agent: (n, k) => this.agent(n, k), push: () => this.push(), open: (u) => this.open(u),
       isOpen: (n) => this.checksOpen.has(n),
       toggle: (n, cx) => { this.checksOpen.delete(n) || this.checksOpen.add(n); cx.notify(); } };
-    return panelBody(this.target ? this.panel : { kind: "noterminal" }, theme(), actions);
+    return panelBody(this.target ? this.panel : { kind: "noterminal" }, props()?.look === "jarvis" ? hudTheme(theme()) : theme(), actions);
   }
 }

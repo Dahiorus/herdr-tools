@@ -1,7 +1,7 @@
 // Run: node mods/pr-panel/sections.test.js — sections.js rendered against fake.js (ids and on_click kept).
 import assert from "node:assert/strict";
 import { fake, reset } from "./fake.js";
-const { panelBody, noPrMessage } = await import("./sections.js");
+const { panelBody, noPrMessage, hudTheme } = await import("./sections.js");
 
 const prOf = (o = {}) => ({
   number: 7, title: "t", url: "https://github.com/o/r/pull/7", status: "Ouverte",
@@ -84,5 +84,18 @@ for (const merged of [null, 12]) {
 // noPrMessage
 assert.equal(noPrMessage({ kind: "nopr", branch: "feat/x", merged: null }), "Pas de PR pour feat/x");
 assert.equal(noPrMessage({ kind: "nopr", branch: "feat/x", merged: 12 }), "PR #12 de feat/x fusionnée");
+
+// Jarvis look: same buttons, same actions, in every state
+{
+  const ids = (panel, t) => { reset(() => ({ code: 0, stdout: "", stderr: "" })); launched = []; panelBody(panel, t, actions); return new Set(fake.ids); };
+  const pr = { discussion: { me: "me", threads: [{ where: "a.js:1", pending: true, comments: [{ author: "x", body: "y" }] }], notes: [], pending: 1 } };
+  for (const panel of [null, { kind: "none" }, { kind: "error", message: "boom" }, { kind: "nopr", branch: "b", merged: null }, { kind: "nopr", branch: "b", merged: 3 },
+    { kind: "prs", prs: [prOf(pr)] }, { kind: "prs", prs: [prOf({ mine: false, reviewAsked: true, discussion: null })] }]) {
+    assert.deepEqual(ids(panel, hudTheme({})), ids(panel, {}), JSON.stringify(panel));
+  }
+  ids({ kind: "prs", prs: [prOf(pr)] }, hudTheme({}));
+  click("pr-comments-7"); click("pr-refresh");
+  assert.deepEqual(launched, [[7, "comments"], "refresh"]);
+}
 
 console.log("sections.test.js ok");
