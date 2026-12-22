@@ -14,8 +14,16 @@
 !/mods/start-work/
 !/mods/pr-panel/
 !/mods/my-tabs/
+!/mods/jarvis-stack-tabs/
+# Mission Control s'installe avec patches/mission-control.sh : seuls mes fichiers sont suivis.
+!/mods/mission-control-jarvis/
+/mods/mission-control-jarvis/*
+!/mods/mission-control-jarvis/skills.js
+!/mods/mission-control-jarvis/*.test.js
 /mods/start-work/.config.json
 !/docs/
 !/layouts/
 /layouts/*
 !/layouts/my-main.json
+!/layouts/mission-control-jarvis.json
+!/patches/

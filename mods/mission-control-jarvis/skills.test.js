@@ -1,0 +1,21 @@
+// node mods/mission-control-jarvis/skills.test.js
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ticketStart, ticketChanged, prActions } from "./skills.js";
+const t = { key: "ABC-1", type: "Bug", url: "https://x/browse/ABC-1", cat: "new", status: "À faire" };
+assert.equal(ticketStart(t).task, "/bugfix ABC-1 https://x/browse/ABC-1");
+assert.deepEqual(ticketStart(t).steps.map((s) => s.args[2]), ["transition"]);
+assert.match(ticketStart({ ...t, type: "Story", cat: "indeterminate", status: "En cours" }).task, /^\/feature ABC-1 /);
+assert.deepEqual(ticketStart({ ...t, cat: "indeterminate", status: "En cours" }).steps, []);
+assert.ok(ticketStart({ ...t, cat: "indeterminate", status: "En validation" }).reason);
+assert.ok(ticketStart({ ...t, type: "Epic" }).reason);
+const jiraSays = (status) => async () => ({ code: 0, stderr: "", stdout: JSON.stringify(status ? [{ fields: { status: { name: status } } }] : []) });
+assert.equal(await ticketChanged(t, jiraSays("À faire")), null);
+assert.equal((await ticketChanged(t, jiraSays("En cours"))).body, "il est « En cours »");
+assert.equal((await ticketChanged(t, jiraSays(null))).body, "il ne t'est plus attribué");
+assert.equal((await ticketChanged(t, async () => ({ code: 1, stdout: "", stderr: "expiré" }))).body, "expiré");
+assert.deepEqual(prActions({ number: 7, unresolved: 2 }, true)[0], { label: "Retours · 2", task: "/pr 7 comments" });
+assert.equal(prActions({ number: 7, unresolved: 0 }, true)[0].task, "/pr 7 switch");
+assert.deepEqual(prActions({ number: 7, unresolved: 2 }, false).map((a) => a.task), ["/pr 7 review", "/pr 7 test"]);
+for (const f of ["start.js", "github.js", "actions.js"]) assert.equal(readFileSync(new URL(f, import.meta.url), "utf8"), readFileSync(new URL(`../start-work/${f}`, import.meta.url), "utf8"), `${f} : recopier depuis start-work`);
+console.log("skills ok");
