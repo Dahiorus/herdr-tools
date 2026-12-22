@@ -63,7 +63,8 @@
     "ctrl-shift-g": "mod.open:pr-inbox"
   },
   "layout:my-main": {
-    "ctrl-shift-g": "my-tabs.pr"
+    "ctrl-shift-g": "my-tabs.pr",
+    "ctrl-shift-r": "layout.toggle:pr-agents"
   },
   "layout:mission-control-jarvis": {
     "ctrl-shift-g": { "command": "layout.select", "args": { "stack": "jarvis-stack", "child": "pr-panel" } }
