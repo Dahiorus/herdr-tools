@@ -62,20 +62,28 @@ export async function assess(item, machine) {
 const ghList = (kind, repo, account, extra, on) =>
   json(...ghCommand(account, [kind, "list", "--repo", repo, "--json", GH_LISTS[kind].fields, "--limit", "50", ...extra]), on);
 
-// Items of a gh list, or {error}. PRs come as two lists (to review, mine) plus the threads query, tagged by group; issues come with the open PRs that close them.
-export async function fetchGh(kind, repo, account, on, profiles) {
+// {rows, undetected} of a gh list, or {error}; never rejects and shows nothing. PRs come as two lists (to review, mine) plus
+// the threads query, tagged by group; issues come with the open PRs that close them.
+export async function readGh(kind, repo, account, on, profiles) {
   try {
-    return kind === "pr" ? await fetchPrs(repo, account, on) : await fetchIssues(repo, account, on);
+    return kind === "pr" ? await readPrs(repo, account, on) : await readIssues(repo, account, on);
   } catch (e) {
     return ghError(e, repo, account, on, profiles);
   }
 }
 
-async function fetchIssues(repo, account, on) {
+const UNDETECTED = { pr: "Retours non détectés", issue: "PR de correction non détectées" };
+
+// Rows of a gh list, or {error}; toasts a failed detection (the rows then come without groups).
+export async function fetchGh(kind, repo, account, on, profiles) {
+  const { rows, undetected, error } = await readGh(kind, repo, account, on, profiles);
+  if (undetected) notify({ title: UNDETECTED[kind], body: undetected, level: "warning" });
+  return rows ?? { error };
+}
+
+async function readIssues(repo, account, on) {
   const [issues, fixing] = await Promise.all([ghList("issue", repo, account, [], on), fetchFixing(repo, account, on)]);
-  // Only once the list came: a list failure rejects first and shows no toast.
-  if (fixing.error) notify({ title: "PR de correction non détectées", body: fixing.error, level: "warning" });
-  return issueRows(issues, fixing.error ? null : fixing.prs);
+  return { rows: issueRows(issues, fixing.error ? null : fixing.prs), undetected: fixing.error };
 }
 
 // Never rejects: {prs} (Map issue URL -> fixing PR) or {error}.
@@ -87,21 +95,25 @@ async function fetchFixing(repo, account, on) {
   }
 }
 
-async function fetchPrs(repo, account, on) {
-  const [toReview, mine, feedback] = await Promise.all([
+async function readPrs(repo, account, on) {
+  const [toReview, { mine, feedback }] = await Promise.all([
     ghList("pr", repo, account, PR_LISTS.toReview, on),
-    ghList("pr", repo, account, PR_LISTS.mine, on),
-    fetchFeedback(repo, account, on),
+    readMine(repo, account, on),
   ]);
-  // Only once both lists came: a list failure rejects first and shows no threads toast.
-  if (feedback.error) notify({ title: "Retours non détectés", body: feedback.error, level: "warning" });
-  return prRows({ toReview, mine, feedback: feedback.error ? null : feedback.numbers });
+  return { rows: prRows({ toReview, mine, feedback: feedback.error ? null : feedback.numbers }), undetected: feedback.error };
+}
+
+// The threads query follows my list: it asks for that many PRs, and is not sent when there is none.
+async function readMine(repo, account, on) {
+  const mine = await ghList("pr", repo, account, PR_LISTS.mine, on);
+  const feedback = mine.length ? await fetchFeedback(repo, account, mine.length, on) : { numbers: new Set() };
+  return { mine, feedback };
 }
 
 // Never rejects: {numbers} (PRs of mine with a pending thread) or {error}.
-async function fetchFeedback(repo, account, on) {
+async function fetchFeedback(repo, account, count, on) {
   try {
-    const args = ["api", "graphql", "-f", `query=${THREADS_QUERY}`, "-f", `q=${threadsSearch(repo)}`];
+    const args = ["api", "graphql", "-f", `query=${THREADS_QUERY}`, "-f", `q=${threadsSearch(repo)}`, "-F", `n=${count}`];
     return { numbers: feedbackNumbers(await json(...ghCommand(account, args), on)) };
   } catch (e) {
     return { error: e.message };

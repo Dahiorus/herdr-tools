@@ -56,8 +56,10 @@ function refreshTasks(view, on, cx) {
   });
 }
 
+// view.source: the repo's Jira source once its tickets were read, even in error; null meanwhile, or without a source.
 export async function loadJira(view, cx) {
   let source;
+  view.source = null;
   try {
     view.configText = await readTextFile(CONFIG());
     source = jiraSource(view.configText, view.repo);
@@ -77,6 +79,7 @@ export async function loadJira(view, cx) {
   } catch (e) {
     view.lists.jira = { error: `${e.message} (source « ${source} ». ${FIX})` };
   }
+  view.source = source;
   cx.notify();
 }
 

@@ -34,10 +34,10 @@ export const GROUPS = [
   { id: "corrections", label: "Corrections", kind: "task", button: "Lancer", skill: "/bugfix" },
 ];
 
-// My open PRs with their review threads. 50 PRs and the last 100 threads per PR: more is unreadable anyway, and the newest threads are the pending ones (issue #10).
-export const THREADS_QUERY = `query($q: String!) {
+// My open PRs with their review threads. $n is the number of my PRs (GitHub bills what is asked, not what is found), 50 at most, with the last 100 threads per PR: more is unreadable anyway, and the newest threads are the pending ones (issue #10).
+export const THREADS_QUERY = `query($q: String!, $n: Int!) {
   viewer { login }
-  search(query: $q, type: ISSUE, first: 50) {
+  search(query: $q, type: ISSUE, first: $n) {
     nodes { ... on PullRequest { number reviewThreads(last: 100) { nodes {
       isResolved
       all: comments { totalCount }
