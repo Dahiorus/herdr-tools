@@ -7,24 +7,25 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, ScrollHandle } from "gpui-base";
 import { focused, spaces, theme, props, closeOverlay, notify, window, home, readTextFile, checking } from "herdr";
-import { loadJira, saveJira, loadThird } from "./jiraTab.js";
+import { loadJira, saveJira, loadThird, startTicket, takeOver } from "./jiraTab.js";
 import { profileAccount, noJira } from "./profile.js";
 import { matches } from "./filter.js";
-import { taskName } from "./tasks.js";
-import { fetchGh, originRepo, openItem, assess, takeTicket } from "./launch.js";
+import { isoDay, sameTask, taskList } from "./tasks.js";
+import { agentTab, fetchGh, markTask, originRepo, openItem } from "./launch.js";
 import { launchAgent } from "./actions.js";
-import { agentTask, footerText, launchKind, startLabel } from "./start.js";
+import { footerText, launchKind, startLabel } from "./start.js";
 import { listIndex } from "./github.js";
 import { listRow, idWidth, listBody, header, filterBox, footer, descriptionPanel, nextTab, groupedRows, tabList } from "./rows.js";
 
 const PROFILES = () => `${home()}/.claude/profiles.json`;
+const markNotWritten = (body) => notify({ title: "Marque non écrite", body, level: "error" });
 export default class StartWork extends View {
   init(_props, cx) {
     this.tab = "pr";
     this.third = null; // null while loading, then "jira" or "task"
     this.lists = { pr: null, issue: null }; // null: loading; {error} or [items]
     this.at = 0; this.filter = "";
-    // busy: id of the item being launched; hovered: id of the row under the pointer; confirming: {item, mine}
+    // busy: id of the item being launched or marked; hovered: id of the row under the pointer; confirming: {item, mine}
     this.busy = this.hovered = this.confirming = null;
     this.scroll = ScrollHandle.new();
     this.input = InputState.new({ placeholder: "Filtrer…" });
@@ -77,7 +78,7 @@ export default class StartWork extends View {
   submit(e, cx) {
     const c = this.confirming;
     if (this.busy) return; // closing now could cut a take-over between assign and transition
-    if (c) { if (!e.secondary) { this.confirming = null; this.take(c.item, c.mine, cx); } return; }
+    if (c) { if (!e.secondary) { this.confirming = null; takeOver(this, c.item, c.mine, cx); } return; }
     if (e.secondary) return this.start(this.items()[this.at], cx);
     const l = this.lists.jira;
     if (this.tab === "jira" && l?.setup && this.filter.trim()) {
@@ -95,38 +96,47 @@ export default class StartWork extends View {
   start(item, cx) {
     if (!item || this.busy || this.confirming || !launchKind(this.tab, item)) return;
     if (this.tab !== "jira") return this.launch(launchKind(this.tab, item), item, cx);
-    this.busy = item.id; cx.notify();
-    cx.spawn(async (cx) => {
-      const d = await assess(item, this.machine);
-      if (!d.stop && !d.ask) return this.take(item, d.mine, cx);
-      this.busy = null;
-      if (d.ask) this.confirming = { item, mine: d.mine };
-      else if (d.reload) await loadJira(this, cx);
-      cx.notify();
-    });
-  }
-
-  take(item, mine, cx) {
-    this.busy = item.id; cx.notify();
-    cx.spawn(async (cx) => {
-      const failure = await takeTicket(item, mine, this.machine);
-      if (!failure) return this.launch("jira", item, cx);
-      this.busy = null;
-      notify({ ...failure, level: "error" });
-      await loadJira(this, cx); // notifies
-    });
+    startTicket(this, item, cx);
   }
 
   launch(kind, item, cx) {
     this.busy = item.key ?? item.id; cx.notify();
     cx.spawn(async (cx) => {
-      const error = await launchAgent(kind === "task" ? taskName(item) : item.id, this.space, this.cwd, agentTask(kind, item));
+      const [name, prompt] = agentTab(kind, item);
+      const error = await launchAgent(name, this.space, this.cwd, prompt);
+      if (!error && kind === "task") await this.markLaunched(item); // still busy: closing now could cut the write
       this.busy = null;
       if (!error) return closeOverlay(props().overlay);
       notify({ title: "Agent non lancé", body: error, level: "error" });
       if (kind === "jira") await loadJira(this, cx);
       cx.notify();
     });
+  }
+
+  async markLaunched(item) {
+    const { error } = await markTask(item, isoDay(new Date()), this.machine);
+    if (error) markNotWritten(error);
+  }
+
+  panel(item, t) {
+    const act = (run) => (cx) => { this.input.focus(); if (!this.busy) run(cx); }; // the click stops before the root's
+    return descriptionPanel(item, t, { onMark: act((cx) => this.toggleMark(item, cx)), onDone: act((cx) => this.launch("done", item, cx)) });
+  }
+
+  toggleMark(item, cx) {
+    this.busy = item.key; cx.notify();
+    cx.spawn(async (cx) => {
+      const found = await markTask(item, item.launched ? "" : isoDay(new Date()), this.machine);
+      if (found.error) markNotWritten(found.error);
+      else this.showMarked(item, found);
+      this.busy = null; cx.notify();
+    });
+  }
+
+  showMarked(item, found) {
+    this.lists.task = taskList(found, this.lists.issue);
+    const at = this.items().findIndex((other) => sameTask(other, item));
+    if (at >= 0) this.select(at); // another tab or filtered out: the selection stays
   }
 
   open(item, cx) { if (item?.url && !this.busy && !this.confirming) cx.spawn(() => openItem(item)); }
@@ -182,7 +192,7 @@ export default class StartWork extends View {
       .child(header(this.repo, this.tabs(), this.tab, this.lists, t, (id, cx) => { this.showTab(id); cx.notify(); }, () => this.dismiss()))
       .child(filterBox(this.input, t))
       .child(status ? div().p(10).text_color(t.muted).child(status) : this.tab === "task"
-        ? h_flex().flex_1().min_h(0).gap(10).child(listBody(groupedRows(items, (i, n) => this.row(i, n, t), t), this.scroll).flex_1().min_w(0).h_full()).child(descriptionPanel(items[this.at], t))
+        ? h_flex().flex_1().min_h(0).gap(10).child(listBody(groupedRows(items, (i, n) => this.row(i, n, t), t), this.scroll).flex_1().min_w(0).h_full()).child(this.panel(items[this.at], t))
         : listBody(groupedRows(items, (i, n) => this.row(i, n, t), t), this.scroll).flex_1())
       .when(Boolean(hint), (el) => el.child(footer(hint, t)));
   }

@@ -150,7 +150,7 @@ pied reste « Ctrl+Entrée lancer le travail » (« Cmd+Entrée » sur macOS).
 
 ## 3. Données existantes
 
-Le mod n'écrit rien, il n'y a rien à migrer. Au prochain affichage, `claude-config` montre ses 10 corrections, GECCO
+Le mod n'écrit rien, il n'y a rien à migrer (depuis `2026-12-23-taches-lancees-design.md`, Start work y écrit la marque d'une tâche lancée). Au prochain affichage, `claude-config` montre ses 10 corrections, GECCO
 garde ses 11 tâches, puisque ses 3 points de Corrections citent une issue listée dans Issues, et GeccoAndroid passe de 10 à 12.
 MtgCollection garde ses 5 tâches, sous le titre « FEATURES 5 » ; leur prompt nomme la section « Features globales ».
 `dsi-docs`, sans aucune des deux sections, garde l'onglet Jira.
@@ -220,7 +220,7 @@ et après, avec un faux gpui-kit qui note chaque appel, comme le demande `CLAUDE
 Point 1 du reste à faire : revient sur une décision de `2026-11-18-onglet-taches-design.md`. Ce n'est pas une
 régression.
 
-Hors périmètre, repris de cette même spec : écrire dans le reste à faire, lister les autres sections, relire le fichier
+Hors périmètre, repris de cette même spec : écrire dans le reste à faire (depuis `2026-12-23-taches-lancees-design.md`, Start work y écrit la marque d'une tâche lancée), lister les autres sections, relire le fichier
 pendant que la fenêtre est ouverte.
 
 ## 7. Dette du code touché

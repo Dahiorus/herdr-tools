@@ -2,6 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, TextView } from "gpui-base";
 import { tagColor, metaColor, groupLayout } from "./github.js";
+import { launchedText, isoDay } from "./tasks.js";
 
 const statusTag = (i, t) => {
   const column = h_flex().w(76).flex_none().justify_end();
@@ -10,8 +11,10 @@ const statusTag = (i, t) => {
   return column.child(div().px(6).rounded(4).border_1().border_color(color).text_size(11).text_color(color).child(i.tag));
 };
 
+const smallButton = (id, t) => div().id(id).flex_none().px(8).py(2).rounded(5).border_1().border_color(t.accent).text_size(11).text_color(t.accent);
+
 const startButton = (i, start, t) => h_flex().w(80).flex_none().justify_end().child( // fixed width: the columns stay aligned
-  div().id(`sw-start-${i.key ?? i.id}`).flex_none().px(8).py(2).rounded(5).border_1().border_color(t.accent).text_size(11).text_color(t.accent)
+  smallButton(`sw-start-${i.key ?? i.id}`, t)
     .when(!start.shown, (el) => el.invisible())
     .on_click((_e, cx) => { cx.stop_propagation(); start.onStart(cx); })
     .child(start.label ?? ""));
@@ -27,6 +30,7 @@ export const listRow = (i, tab, selected, t, onClick, start, idW = 90) =>
     .when(Boolean(start), (el) => el.on_hover((h, cx) => start.onHover(h, cx)))
     .when(idW > 0, (el) => el.child(div().w(idW).flex_none().truncate().text_color(t.accent).child(i.id)))
     .child(div().flex_1().truncate().text_color(t.foreground).child(i.title))
+    .when(Boolean(i.launched), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(launchedText(i.launched, isoDay(new Date())))))
     .when(tab !== "task", (el) => el.child(div().w(150).flex_none().truncate().text_right().text_size(11).text_color(t[metaColor(i)] ?? t.dim).when(Boolean(metaColor(i)), (el) => el.font_semibold())
       .child(start?.busy ? "Prise en charge…" : i.meta)))
     .when(tab !== "task" && Boolean(i.tag || i.group), (el) => el.child(statusTag(i, t)))
@@ -64,9 +68,18 @@ export const footer = (text, t) => div().text_size(11).text_color(t.dim).child(t
 export const listBody = (rows, scroll) =>
   v_flex().id("sw-list").min_h(0).overflow_y_scrollbar().track_scroll(scroll).children(rows);
 
-export const descriptionPanel = (item, t) =>
-  v_flex().id("sw-desc").w(340).h_full().flex_none().p(10).rounded(7).bg(t.background).overflow_y_scrollbar()
-    .child(TextView.markdown("sw-md-" + item.key, item.description));
+const panelButton = (id, label, onClick, t) =>
+  smallButton(id, t).cursor_pointer().hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); })
+    .child(label);
+
+// The buttons stay in place: only the description scrolls.
+export const descriptionPanel = (item, t, { onMark, onDone }) =>
+  v_flex().w(340).h_full().flex_none().p(10).gap(8).rounded(7).bg(t.background)
+    .child(h_flex().flex_none().gap(8)
+      .child(panelButton("sw-mark", item.launched ? "Effacer la marque" : "Marquer lancée", onMark, t))
+      .child(panelButton("sw-done", "Solder", onDone, t)))
+    .child(v_flex().id("sw-desc").flex_1().min_h(0).overflow_y_scrollbar().child(TextView.markdown("sw-md-" + item.key, item.description)));
 
 export const nextTab = (tabs, tab, back) => {
   const at = tabs.findIndex(([id]) => id === tab);

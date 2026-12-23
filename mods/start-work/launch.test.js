@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fake, reset } from "./fake.js";
 const { THREADS_QUERY } = await import("./github.js");
 const { launchAgent } = await import("./actions.js");
-const { takeTicket, isMine, assess, fetchTasks, fetchGh, fetchTickets } = await import("./launch.js");
+const { takeTicket, isMine, assess, fetchTasks, markTask, fetchGh, fetchTickets } = await import("./launch.js");
 
 const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
 const ticket = (o = {}) => ({ id: "POSO-127", type: "Story", statusName: "À faire", statusCategory: "new", assigneeName: null, url: "https://x/browse/POSO-127", ...o });
@@ -66,7 +66,7 @@ const gitOk = (c, a) => (a[0] === "rev-parse" ? ok("/r\n") : ok("docs/reste-a-fa
 const ON = { cwd: "/r/sub", on: "vps" };
 let seen = [];
 reset((c, a, o) => { seen.push(o); return gitOk(c, a); }, { "/r/docs/reste-a-faire.md": "## Features\n1. **A** : a" });
-assert.deepEqual(await fetchTasks("o/r", ON), { tasks: [{ key: "t1", id: "1", group: "features", section: "Features", issue: "", title: "A", description: "**A** : a", meta: "", path: "docs/reste-a-faire.md" }] });
+assert.deepEqual(await fetchTasks("o/r", ON), { tasks: [{ key: "t1", id: "1", group: "features", section: "Features", issue: "", title: "A", description: "**A** : a", meta: "", launched: "", first: 1, last: 1, path: "docs/reste-a-faire.md", file: "/r/docs/reste-a-faire.md" }] });
 assert.deepEqual(fake.calls, [["git", "rev-parse", "--show-toplevel"], ["git", "ls-files", "-z"]]);
 assert.deepEqual(seen, [ON, { cwd: "/r", on: "vps" }]);
 assert.deepEqual(fake.reads, [["/r/docs/reste-a-faire.md", { on: "vps" }]]);
@@ -191,5 +191,31 @@ assert.equal(fake.calls.length, 2);
 // Liens en échec : fetchTickets rejette avec la première ligne d'acli.
 reset((_c, a) => (isAuth(a) ? SITE_OK : jqlOf(a).startsWith("key in") ? { code: 1, stdout: "", stderr: "✗ Error: forbidden\n" } : ok(JSON.stringify(twoTickets))));
 await assert.rejects(fetchTickets("POSO", null), /forbidden/);
+
+// markTask: re-reads the file, writes over the text it read, on this machine only; never rejects.
+const NOTES = "/r/docs/reste-a-faire.md", DAY = "2026-12-23";
+const readTask = async (md) => { reset(gitOk, { [NOTES]: md }); return (await fetchTasks("o/r", { cwd: "/r", on: null })).tasks[0]; };
+const OLD = "## Features\n1. **A** : a\n", NOW = "## Features\n1. **Neuf** : n\n2. **A** : a\n";
+{
+  const task = await readTask(OLD);
+  reset(gitOk, { [NOTES]: NOW }); // changed since, the task did not
+  const { tasks, error } = await markTask(task, DAY, null);
+  assert.equal(error, undefined);
+  assert.deepEqual(fake.writes, [[NOTES, `${NOW}   (lancée le ${DAY})\n`, NOW]]);
+  assert.deepEqual(tasks.map((t) => [t.title, t.launched, t.path, t.file]), [["Neuf", "", "docs/reste-a-faire.md", NOTES], ["A", DAY, "docs/reste-a-faire.md", NOTES]]);
+  reset(gitOk, { [NOTES]: `${OLD}   (lancée le ${DAY})\n` });
+  assert.equal((await markTask(task, DAY, null)).tasks[0].launched, DAY);
+  assert.deepEqual(fake.writes, []); // same day: nothing to write
+}
+{
+  const task = await readTask(OLD);
+  const refused = async (file, machine, writeError = null) => { reset(gitOk, { [NOTES]: file }); fake.writeError = writeError; const found = await markTask(task, DAY, machine); assert.deepEqual(fake.writes, []); return found; };
+  assert.deepEqual(await refused(OLD, "vps"), { error: "Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci." });
+  assert.deepEqual(fake.reads, []); // not even read: the same path here may be another file
+  assert.deepEqual(await refused("## Features\n1. **A** : b\n", null), { error: "La tâche a changé dans le fichier. Rouvre Start work." });
+  assert.deepEqual(await refused(null, null), { error: "La tâche a changé dans le fichier. Rouvre Start work." });
+  assert.deepEqual(await refused(new Error("permission refusée\nligne 2"), null), { error: "permission refusée" });
+  assert.deepEqual(await refused(OLD, null, new Error("file changed")), { error: "file changed" });
+}
 
 console.log("launch ok");
