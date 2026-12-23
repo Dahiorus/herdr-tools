@@ -114,7 +114,7 @@ Herdr refuse qu'un mod importe hors de son dossier. `mods/pr-panel/` contient do
 
 Mes adaptations de code portent le commentaire « Adapté localement » (`grep -rni "adapté localement" mods`) ; le layout et le `place` des `mod.json` changent aussi, sans commentaire :
 
-- HUD : le ▶ d'un ticket le passe « En cours » puis lance `/bugfix` ou `/feature` selon son type, avec les règles de Start work ; le ▶ d'une PR propose les actions de `/pr`. Pas de worktree créé, l'agent s'ouvre sur le dépôt lié. Les PR viennent de tous les comptes `gh` liés ;
+- HUD : le ▶ d'un ticket le passe « En cours » puis lance `/bugfix` ou `/feature` selon son type, avec les règles de Start work ; le ▶ d'une PR propose les actions de `/pr`. Pas de worktree créé, l'agent s'ouvre sur le dépôt lié. Les PR viennent de tous les comptes `gh` liés. Le dépôt d'une session est celui du terminal affiché, pas le dossier de départ de l'espace ;
 - onglet Jira : Claude reçoit `/bugfix` ou `/feature` selon le type du ticket, une epic est refusée, et le statut du ticket ne change pas ;
 - onglet Issues : Claude reçoit toujours `/bugfix` ; le paramètre `after` des liens de pagination de GitHub est accepté ;
 - dans ces deux onglets, les autres agents gardent la consigne d'origine. Avec le mapping `acli` ci-dessous, ils lisent dans l'onglet Jira le type du ticket à la place de sa description ;
