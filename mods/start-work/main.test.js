@@ -520,7 +520,7 @@ const titles = (w) => w.lists.task.map((i) => i.title);
   const { loadThird } = await import("./jiraTab.js");
   reset(respondLoad("docs/reste-a-faire.md\0"), { [REMAINING]: CORRECTIONS });
   const view = { repo: "o/r", lists: {} }, drawn = [];
-  loadThird(view, true, new Promise(() => {}), { cwd: "/repo" }, { notify: () => drawn.push([view.third, view.lists.task]) });
+  loadThird(view, true, new Promise(() => {}), { cwd: "/repo" }, { timer: { every() {} }, notify: () => drawn.push([view.third, view.lists.task]) });
   await tick();
   assert.deepEqual(drawn, [["task", null]]);
 }
@@ -528,7 +528,7 @@ const titles = (w) => w.lists.task.map((i) => i.title);
   const { loadThird } = await import("./jiraTab.js");
   reset(respondLoad("docs/reste-a-faire.md\0"), { [REMAINING]: CORRECTIONS });
   const view = { repo: "o/r", lists: { issue: [] } }, drawn = [];
-  await loadThird(view, true, null, { cwd: "/repo" }, { notify: () => drawn.push(view.lists.task?.length ?? null) });
+  await loadThird(view, true, null, { cwd: "/repo" }, { timer: { every() {} }, notify: () => drawn.push(view.lists.task?.length ?? null) });
   assert.deepEqual(drawn, [null, 2]);
 }
 // Launching a task marks it once the agent is there; whatever happens to the mark, the dialog closes.
@@ -555,7 +555,7 @@ const launchSecond = async (respond, change = () => {}) => {
 const markNotWritten = (body) => [{ title: "Marque non écrite", body, level: "error" }];
 for (const [change, body] of [
   [(w) => { w.machine = "vps"; }, "Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci."],
-  [() => { fake.files[REMAINING] = "# Idées"; }, "La tâche a changé dans le fichier. Rouvre Start work."],
+  [() => { fake.files[REMAINING] = "# Idées"; }, "La tâche a changé dans le fichier."],
   [() => { fake.files[REMAINING] = ioErr("illisible"); }, "illisible"],
   [() => { fake.writeError = ioErr("périmé"); }, "périmé"],
 ]) {
@@ -609,7 +609,7 @@ const click = (w, cx, id) => { w.render(cx); fake.clicks[id](null, cx); };
 }
 for (const [change, body] of [
   [(w) => { w.machine = "vps"; }, "Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci."],
-  [() => { fake.files[REMAINING] = "# Idées"; }, "La tâche a changé dans le fichier. Rouvre Start work."],
+  [() => { fake.files[REMAINING] = "# Idées"; }, "La tâche a changé dans le fichier."],
   [() => { fake.files[REMAINING] = ioErr("illisible"); }, "illisible"],
   [() => { fake.writeError = ioErr("périmé"); }, "périmé"],
 ]) {
@@ -670,5 +670,119 @@ for (const machine of [null, "vps"]) {
   click(w, cx, "sw-done"); await cx.settle();
   assert.deepEqual([fake.toasts, fake.closed, fake.writes, w.busy], [[{ title: "Agent non lancé", body: "unknown space", level: "error" }], [], [], null]);
   assert.equal(w.lists.task, before);
+}
+{ // mark set by hand, same rank: hover forgotten, no scroll
+  const { w, cx, key } = await taskTab(); key("down"); w.hovered = "t5";
+  const scrolls = fake.scrolls.length;
+  click(w, cx, "sw-mark"); await cx.settle();
+  assert.deepEqual([w.items()[w.at].title, w.hovered, fake.scrolls.length], ["Autre", null, scrolls]);
+}
+// The tasks follow the file while the window is open: a refresh every 5 seconds.
+const refresh = (cx) => { const [[ms, handler]] = cx.timers; assert.equal(ms, 5000); handler(cx); };
+// Refreshes after the file became `md`: what each redraw saw (titles, or the error).
+async function refreshed({ w, cx }, md) {
+  fake.files[REMAINING] = md;
+  const drawn = []; cx.notify = () => drawn.push(w.lists.task.error ?? titles(w));
+  refresh(cx); await cx.settle();
+  return drawn;
+}
+const selected = (w, cx) => { w.render(cx); return w.items()[w.at]?.title; };
+const NEW_FIRST = FEATURES.replace("1. **Duels", "9. **Neuf** : n.\n1. **Duels");
+const DUELS = "Duels en concours Campagne";
+{ // a point added above: listed, drawn once, the same task stays selected; hover forgotten; nothing written
+  const r = await taskTab(); r.key("down"); r.w.hovered = "t5"; const scrolls = fake.scrolls.length;
+  assert.deepEqual(await refreshed(r, NEW_FIRST), [["Neuf", DUELS, "Autre"]]);
+  assert.equal(fake.scrolls.length, scrolls + 1); // its rank changed: scrolled to
+  assert.deepEqual([selected(r.w, r.cx), r.w.hovered, fake.writes], ["Autre", null, []]);
+  assert.deepEqual(await refreshed(r, NEW_FIRST), []); // unchanged file: no redraw
+}
+{ // a mark set, then cleared elsewhere; same rank: no scroll
+  const r = await taskTab(); r.key("down"); const scrolls = fake.scrolls.length;
+  await refreshed(r, secondMarked); assert.deepEqual([selected(r.w, r.cx), r.w.items()[1].launched], ["Autre", TODAY]);
+  await refreshed(r, FEATURES); assert.equal(r.w.items()[1].launched, "");
+  assert.equal(fake.scrolls.length, scrolls);
+}
+for (const [md, list, title, why] of [
+  [FEATURES.replace("1. **Duels", "1. ~~**Duels"), ["Autre"], "Autre", "another task settled"],
+  [NEW_FIRST.replace(" : x.", " : précisé."), ["Neuf", DUELS, "Autre"], "Autre", "selected task rewritten, a point added above"],
+  [FEATURES.replace("2. **Autre** : x.", "3. **Suivant** : s."), [DUELS, "Suivant"], "Suivant", "selected task gone: the one in its place"],
+  [FEATURES.replace("2. **Autre** : x.\n", ""), [DUELS], DUELS, "last task gone: the new last"],
+]) {
+  const r = await taskTab(); r.key("down");
+  assert.deepEqual(await refreshed(r, md), [list], why);
+  assert.equal(selected(r.w, r.cx), title, why);
+}
+{ // filter kept: only a matching new point shows
+  const r = await taskTab(); r.w.filter = "autre";
+  await refreshed(r, `${NEW_FIRST}3. **Autre neuf** : n.\n`);
+  assert.deepEqual([r.w.filter, r.w.items().map((i) => i.title)], ["autre", ["Autre", "Autre neuf"]]);
+}
+{ // PR tab shown: the count follows, the selected and hovered PR stay
+  const r = await taskTab(); Object.assign(r.w, { tab: "pr", at: 1, hovered: "#6" }); r.w.lists.pr = [toReview, { ...toReview, id: "#6" }];
+  assert.equal((await refreshed(r, NEW_FIRST))[0].length, 3);
+  assert.deepEqual([r.w.at, r.w.hovered], [1, "#6"]);
+}
+{ // unreadable, no section left, then back: the error, « Rien d'ouvert », the list from its first task
+  const r = await taskTab(); r.key("down");
+  assert.deepEqual(await refreshed(r, null), ["Reste à faire illisible : docs/reste-a-faire.md absent"]);
+  r.w.render(r.cx);
+  assert.deepEqual(await refreshed(r, null), []); // same error: no redraw
+  assert.deepEqual(await refreshed(r, "# Idées"), [[]]); assert.equal(r.w.third, "task");
+  await refreshed(r, FEATURES); assert.equal(selected(r.w, r.cx), DUELS);
+}
+{ // two files once open, then one again: the search is done again, not only the read
+  const r = await taskTab();
+  fake.respond = respondLoad("docs/reste-a-faire.md\0docs/todo.md\0");
+  assert.ok((await refreshed(r, FEATURES))[0].startsWith("Plusieurs reste à faire"));
+  fake.respond = respondLoad("docs/reste-a-faire.md\0");
+  assert.deepEqual(await refreshed(r, FEATURES), [[DUELS, "Autre"]]);
+}
+{ // no file when it opened, created since
+  const r = await loaded({ [PROFILES]: NO_JIRA }, "src/a.js\0");
+  assert.ok(r.w.lists.task.error); fake.respond = respondLoad("docs/reste-a-faire.md\0");
+  assert.deepEqual(await refreshed(r, FEATURES), [[DUELS, "Autre"]]);
+}
+{ // a new point whose issue the Issues tab lists stays hidden
+  const r = await taskTab(); r.w.lists.issue = [{ id: "#12" }];
+  assert.deepEqual(await refreshed(r, `${FEATURES}## Corrections\n- **Compteurs** (#12) : c.\n- **Export** : e.\n`), [[DUELS, "Autre", "Export"]]);
+}
+{ // read on the terminal's machine
+  const { loadThird } = await import("./jiraTab.js");
+  reset(respondLoad("docs/reste-a-faire.md\0"), { [REMAINING]: FEATURES });
+  const cx = makeCx(), view = { repo: "o/r", tab: "pr", lists: { issue: [] }, busy: null };
+  await loadThird(view, true, null, { cwd: "/repo", on: "vps" }, cx);
+  refresh(cx); await cx.settle();
+  assert.deepEqual(fake.reads, [[REMAINING, { on: "vps" }], [REMAINING, { on: "vps" }]]);
+}
+{ const { cx } = await loaded({ [PROFILES]: WITH_JIRA, [CONFIG]: SRC }); assert.deepEqual(cx.timers, []); } // Jira tab: no timer
+{ // hidden window, then a launch or a mark running: nothing read; then it resumes
+  const { w, cx } = await taskTab();
+  const reads = async () => { const n = fake.calls.length; refresh(cx); await cx.settle(); return fake.calls.length > n; };
+  fake.visible = false; assert.equal(await reads(), false);
+  fake.visible = true; w.busy = "t4"; assert.equal(await reads(), false);
+  w.busy = null; assert.equal(await reads(), true);
+}
+// A refresh held on its file list, while `during` happens; `release` lets it end.
+async function held(during) {
+  const r = await taskTab(); let release; const gate = new Promise((done) => { release = done; });
+  const listings = () => fake.calls.filter((c) => c[1] === "ls-files").length;
+  const before = listings();
+  fake.respond = async (c, a) => { if (isFileList(c, a)) await gate; return respondLoad("docs/reste-a-faire.md\0")(c, a); };
+  refresh(r.cx); await tick();
+  await during(r); release(); await r.cx.settle();
+  return { ...r, listings: listings() - before };
+}
+{ // slower than 5 seconds: no second read beside it
+  assert.equal((await held(async ({ cx }) => { refresh(cx); await tick(); })).listings, 1);
+}
+{ // started before a mark and ended after it, or while it is written: dropped, the mark stays
+  const { w } = await held(async ({ w, cx }) => { click(w, cx, "sw-mark"); await tick(); assert.equal(w.busy, null); fake.files[REMAINING] = NEW_FIRST; }); // what that read brings back: no mark
+  assert.deepEqual(w.lists.task.map((i) => i.launched), [TODAY, ""]);
+  const during = await held(async ({ w }) => { fake.files[REMAINING] = NEW_FIRST; w.busy = "t4"; });
+  assert.deepEqual(titles(during.w), [DUELS, "Autre"]);
+}
+{ // started before a refused mark: nothing was written, so it is applied
+  const { w } = await held(async ({ w, cx }) => { w.machine = "vps"; click(w, cx, "sw-mark"); await tick(); assert.equal(w.busy, null); fake.files[REMAINING] = NEW_FIRST; });
+  assert.deepEqual(titles(w), ["Neuf", DUELS, "Autre"]);
 }
 console.log("main ok");

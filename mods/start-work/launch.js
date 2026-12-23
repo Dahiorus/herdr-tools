@@ -153,7 +153,7 @@ export async function markTask(task, date, machine) {
   try {
     const md = await readTextFile(task.file);
     const text = md === null ? null : withMark(md, task, date);
-    if (text === null) return { error: "La tâche a changé dans le fichier. Rouvre Start work." };
+    if (text === null) return { error: "La tâche a changé dans le fichier." };
     // Agents and the user edit this file too: writeTextFile refuses if it no longer holds the text just read.
     if (text !== md) await writeTextFile(task.file, text, md);
     return { tasks: tasksOf(text, task.path, task.file) };

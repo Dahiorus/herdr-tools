@@ -8,15 +8,15 @@ registerHooks({
 });
 
 // respond(cmd, args, opts) → {code, stdout, stderr} or throws (exec rejects).
-export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files: {}, reads: [], writes: [], writeError: null, focused: null, panes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
-export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files, reads: [], writes: [], writeError: null, focused: null, panes: [], respond });
+export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, visible: true, fonts: [], props: { overlay: "ov" }, files: {}, reads: [], writes: [], writeError: null, focused: null, panes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
+export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, visible: true, fonts: [], props: { overlay: "ov" }, files, reads: [], writes: [], writeError: null, focused: null, panes: [], respond });
 
 // herdr
 export const exec = async (cmd, args, opts) => { fake.calls.push([cmd, ...args]); return fake.respond(cmd, args, opts); };
 export const notify = (n) => fake.toasts.push(n);
 export const closeOverlay = (id) => fake.closed.push(id);
 export const props = () => fake.props;
-export const window = () => ({ platform: "linux" });
+export const window = () => ({ platform: "linux", visible: fake.visible });
 export const theme = () => ({});
 export const checking = () => true;
 export const readTextFile = async (path, opts) => {
@@ -70,7 +70,8 @@ export function makeCx() {
     rendering: false,
     notify() { if (cx.rendering) throw new Error("cx.notify() called during render: the view could not be re-rendered"); },
     stop_propagation() { cx.stopped = true; },
-    timer: { after() {}, every() {} },
+    timers: [],
+    timer: { after() {}, every: (ms, handler) => cx.timers.push([ms, handler]) },
     spawn: (f) => tasks.push(f(cx)),
     settle: async () => { while (tasks.length) await tasks.shift(); },
   };

@@ -1,6 +1,6 @@
 // Run: node mods/start-work/tasks.test.js
 import assert from "node:assert/strict";
-import { remainingWorkFile, parseTasks, repoWithoutJira, taskList, taskName, withMark, isoDay, launchedText, donePrompt } from "./tasks.js";
+import { remainingWorkFile, parseTasks, repoWithoutJira, taskList, taskName, withMark, isoDay, launchedText, donePrompt, taskRank } from "./tasks.js";
 
 // remainingWorkFile
 assert.deepEqual(remainingWorkFile(["src/a.js", "docs/reste-a-faire.md"], "o/r"), { path: "docs/reste-a-faire.md" });
@@ -144,4 +144,15 @@ const done = (point) => donePrompt({ ...parseTasks(`## Corrections\n${point}`)[0
 assert.equal(done("2. **Écrire** (#12) : x\n   suite\n   (lancée le 2026-12-23)"), "/todo done 2 (docs/reste-a-faire.md, section Corrections) : Écrire");
 assert.equal(done("- **Titre** : x\n  suite"), "/todo done « Titre » (docs/reste-a-faire.md, section Corrections)");
 assert.equal(done("- **Titre** (#12) : x"), "/todo done « Titre » (docs/reste-a-faire.md, section Corrections)");
+// taskRank: where the selected task is in the refreshed list
+{
+  const [one, two, bullet] = parseTasks("## Features\n1. **A** : a\n2. **B** : b\n- **C** (#7) : c");
+  const rank = (md, task) => taskRank(parseTasks(md), task);
+  assert.equal(rank("## Features\n9. **Neuf** : n\n1. **A** : a\n2. **B** : b", two), 2); // same text
+  assert.equal(rank("## Features\n5. **B** : b\n2. **Neuf** : n", two), 0); // same text wins over same number
+  assert.equal(rank("## Features\n1. **A** : a\n2. **B** : précisé", two), 1); // rewritten: same number
+  assert.equal(rank("## Features\n2. **B** : b\n## Corrections\n1. **A** : précisé", one), -1); // that number in the other section
+  assert.equal(rank("## Features\n1. **A** : a", two), -1); // gone
+  assert.equal(rank("## Features\n- **C** (#7) : précisé", bullet), -1); // rewritten without a number: gone, even with its issue
+}
 console.log("tasks ok");
