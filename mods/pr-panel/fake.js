@@ -8,8 +8,8 @@ registerHooks({
 });
 
 // respond(cmd, args, opts) → {code, stdout, stderr} or throws (exec rejects).
-export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files: {}, reads: [], writes: [], focused: null, panes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
-export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files, reads: [], writes: [], focused: null, panes: [], respond });
+export const fake = { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files: {}, reads: [], writes: [], writeError: null, focused: null, panes: [], respond: () => ({ code: 0, stdout: "", stderr: "" }) };
+export const reset = (respond, files = {}) => Object.assign(fake, { calls: [], toasts: [], closed: [], keyDown: null, actions: {}, ids: [], clicks: {}, scrolls: [], focus: 0, hovers: [], hidden: 0, fonts: [], props: { overlay: "ov" }, files, reads: [], writes: [], writeError: null, focused: null, panes: [], respond });
 
 // herdr
 export const exec = async (cmd, args, opts) => { fake.calls.push([cmd, ...args]); return fake.respond(cmd, args, opts); };
@@ -25,7 +25,10 @@ export const readTextFile = async (path, opts) => {
   if (f instanceof Error) throw f;
   return path in fake.files ? f : "{}";
 };
-export const writeTextFile = async (path, text) => { fake.writes.push([path, text]); };
+export const writeTextFile = async (path, text, expected) => {
+  if (fake.writeError) throw fake.writeError;
+  fake.writes.push([path, text, expected]);
+};
 export const [focused, panes, spaces, home, appHome] = [() => fake.focused, () => fake.panes, () => [], () => "/home", () => "/app"];
 export const [run, openOverlay] = [() => {}, () => "ov2"];
 

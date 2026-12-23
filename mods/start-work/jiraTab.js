@@ -1,8 +1,8 @@
 // Third tab, Jira or Tâches: loads it. For Jira, reads the repo's source from .config.json, fetches its tickets,
-// saves a source typed once.
-import { readTextFile, writeTextFile, appHome } from "herdr";
+// saves a source typed once. Also takes a ticket over before its agent starts.
+import { readTextFile, writeTextFile, appHome, notify } from "herdr";
 import { jiraSource, withSource } from "./jira.js";
-import { fetchTickets, fetchTasks } from "./launch.js";
+import { fetchTickets, fetchTasks, assess, takeTicket } from "./launch.js";
 import { repoWithoutJira, taskList } from "./tasks.js";
 
 // Hidden: Herdr reloads the mod when any other file of its folder is saved.
@@ -66,4 +66,27 @@ export async function saveJira(view, source, cx) {
   view.input.set_value("");
   view.filter = "";
   await loadJira(view, cx);
+}
+
+export function startTicket(view, item, cx) {
+  view.busy = item.id; cx.notify();
+  cx.spawn(async (cx) => {
+    const d = await assess(item, view.machine);
+    if (!d.stop && !d.ask) return takeOver(view, item, d.mine, cx);
+    view.busy = null;
+    if (d.ask) view.confirming = { item, mine: d.mine };
+    else if (d.reload) await loadJira(view, cx);
+    cx.notify();
+  });
+}
+
+export function takeOver(view, item, mine, cx) {
+  view.busy = item.id; cx.notify();
+  cx.spawn(async (cx) => {
+    const failure = await takeTicket(item, mine, view.machine);
+    if (!failure) return view.launch("jira", item, cx);
+    view.busy = null;
+    notify({ ...failure, level: "error" });
+    await loadJira(view, cx); // notifies
+  });
 }

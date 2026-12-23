@@ -19,7 +19,7 @@ Termes du glossaire (`docs/domaine.md`, contexte Start work, complété par l'an
 - **Repo sans Jira** : repo dont le travail se suit dans son reste à faire, pas dans Jira. L'onglet Tâches y remplace
   l'onglet Jira.
 - **Reste à faire** : le fichier versionné du repo tenu par la skill `/todo` (`docs/reste-a-faire.md`, casse
-  variable). Start work le lit et ne l'écrit jamais.
+  variable). Start work le lit et ne l'écrit jamais (depuis `2026-12-23-taches-lancees-design.md`, Start work y écrit la marque d'une tâche lancée).
 - **Tâche** : point ouvert du reste à faire, de la section Features, ou de la section Corrections sauf si l'onglet Issues
   liste l'issue qu'il cite juste après son titre (il se suit alors là) : ni rayé (ligne qui commence par `~~`, même suivie
   de texte non rayé) ni coché (`[x]`).
@@ -138,7 +138,7 @@ tâche :
 3. ferme le dialogue.
 
 La skill dépend de la section : `/feature` pour Features, `/bugfix` pour Corrections. Pas de prise en charge : le reste à faire n'est pas
-modifié, et la tâche reste listée (on peut la lancer deux fois). Échec de `tab.new` : toast « Agent non lancé » avec
+modifié, et la tâche reste listée (on peut la lancer deux fois) (depuis `2026-12-23-taches-lancees-design.md`, Start work y écrit la marque d'une tâche lancée). Échec de `tab.new` : toast « Agent non lancé » avec
 l'erreur, dialogue ouvert, comme pour une issue.
 
 ### Entrée
@@ -185,7 +185,7 @@ Elles ne concernent que le profil sans Jira (dans le second cas, une erreur lais
 
 ## 3. Données existantes
 
-Le mod n'écrit rien de nouveau. Le reste à faire est lu, jamais écrit. Un reste à faire dans un autre format (sans
+Le mod n'écrit rien de nouveau. Le reste à faire est lu, jamais écrit (depuis `2026-12-23-taches-lancees-design.md`, Start work y écrit la marque d'une tâche lancée). Un reste à faire dans un autre format (sans
 section `##`, sans liste) donne « Rien d'ouvert » plutôt qu'une erreur ; MtgCollection n'est pas sur cette machine,
 son format n'est pas vérifié.
 
@@ -235,7 +235,7 @@ est masqué.
 
 - Lancer sur la tâche 1 de GECCO : onglet Herdr nommé « Duels en concours Campagne », `claude` avec
   `/feature **Duels en concours Campagne** : les tableaux … (docs/reste-a-faire.md, section Features, point 1)` sur une ligne ; le
-  dialogue se ferme ; le reste à faire n'est pas modifié.
+  dialogue se ferme ; le reste à faire n'est pas modifié (depuis `2026-12-23-taches-lancees-design.md`, Start work y écrit la marque d'une tâche lancée).
 - Titre de plus de 30 caractères : nom d'onglet coupé à 30.
 - Tâche sans identifiant : la parenthèse garde le chemin et la section.
 - `tab.new` en erreur : toast « Agent non lancé », dialogue ouvert, liste inchangée.
@@ -254,7 +254,7 @@ Jira ; `Tab` depuis Jira revient à PR et `Shift+Tab` depuis PR va à Jira. Vert
 ## 6. Origine
 
 Demande nouvelle de l'utilisateur, après `db40ab0` (lancer le travail). Hors périmètre : écrire dans le reste à faire
-(marquer une tâche lancée, la rayer), lister les autres sections (Vérifications non faites : décidé en relecture), relire le fichier quand il change pendant que le dialogue est ouvert, garder
+(marquer une tâche lancée, la rayer) (depuis `2026-12-23-taches-lancees-design.md`, Start work y écrit la marque d'une tâche lancée), lister les autres sections (Vérifications non faites : décidé en relecture), relire le fichier quand il change pendant que le dialogue est ouvert, garder
 l'onglet Jira à côté de Tâches, un reste à faire dans un repo avec Jira, lancer dans un worktree.
 
 ## 7. Dette du code touché

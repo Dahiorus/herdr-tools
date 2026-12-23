@@ -1,11 +1,11 @@
 // Every outside call of Start work (gh, git, acli, herdr-app, browser).
-import { exec, notify, readTextFile, closeOverlay, props, window } from "herdr";
+import { exec, notify, readTextFile, writeTextFile, closeOverlay, props, window } from "herdr";
 import { GH_LISTS, PR_LISTS, THREADS_QUERY, threadsSearch, feedbackNumbers, prRows, fixingArgs, fixingPrs, issueRows } from "./github.js";
 import { ghCommand, json, sh } from "./run.js";
 import { githubRepo } from "./profile.js";
-import { firstLine, ticketRow, decide, takeSteps, takeWith } from "./start.js";
+import { firstLine, ticketRow, decide, takeSteps, takeWith, agentTask } from "./start.js";
 import { toJql, projectKey, withoutBlocked } from "./jira.js";
-import { remainingWorkFile, parseTasks } from "./tasks.js";
+import { remainingWorkFile, parseTasks, withMark, taskName, donePrompt } from "./tasks.js";
 import { openUrl } from "./actions.js";
 
 // Runs a JQL search on the repo's machine; summary because acli --fields key alone returns [null].
@@ -129,16 +129,41 @@ const gitOut = async (args, on) => {
   return r.stdout;
 };
 
+// Tasks of the text, each with its file: `path` in the repo, `file` absolute. null: no section to read.
+const tasksOf = (md, path, file) => parseTasks(md)?.map((t) => ({ ...t, path, file })) ?? null;
+
 // Remaining work read on the terminal's machine: {tasks} (null: no « Features » nor « Corrections » section) or {error}.
 export async function fetchTasks(repo, on) {
   try {
     const root = (await gitOut(["rev-parse", "--show-toplevel"], on)).trim();
     const found = remainingWorkFile((await gitOut(["ls-files", "-z"], { ...on, cwd: root })).split("\0").filter(Boolean), repo);
     if (found.error) return { error: found.error };
-    const md = await readTextFile(`${root}/${found.path}`, { on: on.on });
+    const file = `${root}/${found.path}`;
+    const md = await readTextFile(file, { on: on.on });
     if (md === null) throw new Error(`${found.path} absent`);
-    return { tasks: parseTasks(md)?.map((t) => ({ ...t, path: found.path })) ?? null };
+    return { tasks: tasksOf(md, found.path, file) };
   } catch (e) {
     return { error: `Reste à faire illisible : ${firstLine({ stderr: e.message })}` };
   }
+}
+
+// Dates the task's mark in the remaining work (no date: removes it): {tasks} read back from the new text, or {error}. Never rejects.
+export async function markTask(task, date, machine) {
+  if (machine) return { error: "Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci." };
+  try {
+    const md = await readTextFile(task.file);
+    const text = md === null ? null : withMark(md, task, date);
+    if (text === null) return { error: "La tâche a changé dans le fichier. Rouvre Start work." };
+    // Agents and the user edit this file too: writeTextFile refuses if it no longer holds the text just read.
+    if (text !== md) await writeTextFile(task.file, text, md);
+    return { tasks: tasksOf(text, task.path, task.file) };
+  } catch (e) {
+    return { error: firstLine({ stderr: e.message }) };
+  }
+}
+
+// Name of the agent's tab and its prompt; "done" settles a task, the other kinds are those of start.js.
+export function agentTab(kind, item) {
+  if (kind === "done") return [`Solder ${taskName(item)}`, donePrompt(item)];
+  return [kind === "task" ? taskName(item) : item.id, agentTask(kind, item)];
 }

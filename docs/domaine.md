@@ -7,7 +7,7 @@ issues, tickets Jira, ou tâches du reste à faire pour un repo sans Jira), l'ou
 travail dessus (pour une PR : relire, traiter les retours ou reprendre une PR) · Dans le code : `mods/start-work/` ·
 Dépend de : GitHub (en aval, via `gh`), Jira (en aval, via `acli`), profils Claude (en aval, `~/.claude/profiles.json`,
 pour le compte `gh` et pour savoir si le repo est sans Jira), Reste à faire (en aval, fichier du repo tenu par la
-skill `/todo`, lu seulement : ses conventions sont traduites en tâches à la frontière), Herdr (en aval, commande
+skill `/todo`, où Start work n'écrit que la marque : ses conventions sont traduites en tâches à la frontière), Herdr (en aval, commande
 `tab.new`, pour l'onglet de l'agent)
 
 « À ne pas dire » vaut pour le texte français (interface, docs), pas pour les noms anglais du code.
@@ -55,17 +55,21 @@ skill `/todo`, lu seulement : ses conventions sont traduites en tâches à la fr
 | Profil sans Jira | Profil `/profile` dont `enabledPlugins` désactive `atlassian@claude-plugins-official` (aujourd'hui `perso`) | `noJira`, `noJiraProfile` | profil perso |
 | Reste à faire | Fichier versionné du repo qui fait foi pour ce qu'il reste à faire (features, corrections…), tenu par la skill `/todo` | `docs/reste-a-faire.md` (casse variable), trouvé comme `/todo` le trouve ; `remainingWorkFile` | todo, TODO, backlog |
 | Tâche | Point ouvert du reste à faire, de la section Features, ou de la section Corrections sauf si l'onglet Issues liste l'issue qu'il cite juste après son titre (il se suit alors là) : ni rayé (ligne qui commence par `~~`, même suivie de texte non rayé) ni coché (`[x]`) | onglet `task` | ticket, issue, point (dans l'interface) |
+| Tâche lancée | Tâche qui porte une marque ; elle reste une tâche, donc du travail ouvert, même si l'agent s'arrête sans livrer | `launched` d'un élément `task` (date, vide sinon) | tâche en cours (« En cours » est un statut de ticket), tâche prise, prise en charge (réservée aux tickets) |
+| Marque | Dernière ligne d'un point du reste à faire, « (lancée le AAAA-MM-JJ) », qui donne la date où la tâche a été lancée ; posée quand Lancer réussit, ou posée et effacée à la main | `withMark` (`tasks.js`), `markTask` (`launch.js`) | statut, tag |
+| Solder une tâche | Dire dans le reste à faire que le point est livré ou écarté, selon la convention du fichier : le rayer (`~~…~~`, avec la PR si elle est connue) ou le retirer ; ce n'est alors plus une tâche | bouton « Solder », qui lance un agent sur `/todo done` ; fait aussi par la skill `/todo` (`done`, `sync`) et par `/feature` et `/pr push` à la livraison | fermer (réservé aux PR et aux issues), supprimer, terminer ; « rayer » quand le fichier demande de retirer |
 | Numéro de tâche | Numéro d'origine du point dans le reste à faire, cité ailleurs (« point 9 ») ; jamais recalculé ; ne désigne une tâche qu'avec sa section (deux sections peuvent avoir un point 1) | — | rang, index |
 | Identifiant de tâche | Ce qui désigne une tâche dans la liste : son numéro de tâche, sinon le `#n` de l'issue citée juste après son titre ; peut manquer | `id` d'un élément `task` (distinct de sa clé interne `key`, position dans le fichier) | index, rang |
 | Section | Rubrique du reste à faire où se range un point (Features, Corrections, Vérifications non faites…) ; seules Features et Corrections donnent des tâches, et la section décide de la skill lancée : `/feature` pour Features, `/bugfix` pour Corrections | titre `##` du fichier, `section` d'un élément `task` | catégorie, type |
 | Correction | Tâche de la section Corrections : défaut ou reliquat à reprendre sur l'existant ; un point de Corrections dont l'issue citée juste après son titre est listée dans l'onglet Issues n'en est pas une, il se suit là | tâche du groupe `corrections` | bug, issue, PR de correction (autre notion) |
 | Groupe de tâches | Partie de l'onglet Tâches qui rassemble les tâches des sections de même sorte (titre qui commence par « Feature », ou par « Correction ») : « Features », puis « Corrections » | groupes `features`, `corrections` (`GROUPS`) | section (réservé au fichier), catégorie |
 | Prompt de lancement | Première demande donnée à l'agent quand on lance le travail ; pour une tâche : la skill, la description du besoin, puis où la retrouver (chemin du reste à faire, section, identifiant s'il existe) | `agentTask` | — |
-| Description du besoin | Texte complet d'une tâche (titre compris), affiché à droite de la liste pour la tâche sélectionnée | `descriptionPanel` | détail, résumé |
+| Prompt de solder | Première demande donnée à l'agent qui solde une tâche : `/todo done`, le numéro de tâche ou à défaut le titre, puis où la retrouver | `donePrompt` (`tasks.js`) | prompt de lancement (solder n'est pas lancer le travail) |
+| Description du besoin | Texte complet d'une tâche (titre compris, sans la marque), affiché à droite de la liste pour la tâche sélectionnée | `descriptionPanel` | détail, résumé |
 
 Invariants : la liste ne montre que du travail ouvert ; une PR brouillon est une PR ouverte ; une PR est dans un seul
-groupe de PR (une de mes PR est dans Retours sur mes PR ou dans Mes PR, jamais les deux) ; une issue est dans un seul groupe d'issues ; les approbations se comptent une par relecteur, sur son dernier avis décisif ; Start work ne modifie
-jamais le reste à faire (seule la skill `/todo` le tient) ; un numéro de tâche est celui du fichier, jamais renuméroté ; une tâche est dans un seul groupe de tâches, celui de la sorte de sa section ; le prompt de lancement d'une tâche nomme toujours sa section ; une PR fusionnée ou fermée n'est jamais une PR de correction.
+groupe de PR (une de mes PR est dans Retours sur mes PR ou dans Mes PR, jamais les deux) ; une issue est dans un seul groupe d'issues ; les approbations se comptent une par relecteur, sur son dernier avis décisif ; Start work n'écrit
+dans le reste à faire que la marque, et ne commite jamais (la skill `/todo` tient tout le reste) ; un point a une marque au plus ; un numéro de tâche est celui du fichier, jamais renuméroté ; une tâche est dans un seul groupe de tâches, celui de la sorte de sa section ; le prompt de lancement d'une tâche nomme toujours sa section ; une PR fusionnée ou fermée n'est jamais une PR de correction.
 
 ## Contexte : Panneau PR
 

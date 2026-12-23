@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { fake, reset, makeCx } from "./fake.js";
 const { default: StartWork } = await import("./main.js");
-const { taskName } = await import("./tasks.js");
+const { isoDay, taskName } = await import("./tasks.js");
 
 const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
 const alice = { id: "POSO-127", title: "t", meta: "", type: "Story", statusName: "À faire", statusCategory: "new", assigneeName: "Alice", url: "https://x/browse/POSO-127" };
@@ -374,7 +374,7 @@ const ioErr = (m) => new Error(m);
   w.filter = "campagne"; assert.deepEqual(w.items().map((i) => i.title), ["Duels en concours Campagne"]);
 }
 
-// Launch a task: Ctrl+Enter opens /feature in a tab named after the task; nothing is written, no acli.
+// Launch a task: Ctrl+Enter opens /feature in a tab named after the task; no acli.
 const taskTab = async (remaining = FEATURES) => { const r = await loaded({ [PROFILES]: NO_JIRA, [REMAINING]: remaining }); r.w.tab = "task"; r.w.space = "s1"; return r; };
 const TASK1 = TAB_NEW("Duels en concours Campagne", "/feature **Duels en concours Campagne** : les tableaux. (docs/reste-a-faire.md, section Features, point 1)");
 {
@@ -383,7 +383,7 @@ const TASK1 = TAB_NEW("Duels en concours Campagne", "/feature **Duels en concour
   const n = fake.calls.length;
   w.input.fire("submit", { secondary: true }, cx); await cx.settle();
   assert.deepEqual(fake.calls.slice(n), [TASK1]);
-  assert.deepEqual(fake.closed, ["ov"]); assert.deepEqual(fake.writes, []);
+  assert.deepEqual(fake.closed, ["ov"]);
   assert.equal(fake.calls.some((c) => c[0] === "acli" && c[3] !== "search" && c[1] !== "auth"), false);
 }
 // Name cut at 30 characters.
@@ -530,5 +530,145 @@ const titles = (w) => w.lists.task.map((i) => i.title);
   const view = { repo: "o/r", lists: { issue: [] } }, drawn = [];
   await loadThird(view, true, null, { cwd: "/repo" }, { notify: () => drawn.push(view.lists.task?.length ?? null) });
   assert.deepEqual(drawn, [null, 2]);
+}
+// Launching a task marks it once the agent is there; whatever happens to the mark, the dialog closes.
+const TODAY = isoDay(new Date());
+const secondMarked = FEATURES.replace(" : x.\n", ` : x.\n   (lancée le ${TODAY})\n`);
+const launchSecond = async (respond, change = () => {}) => {
+  const { w, cx, key } = await taskTab();
+  key("down"); fake.respond = respond; change(w);
+  w.input.fire("submit", { secondary: true }, cx); await cx.settle();
+  return w;
+};
+{ // still busy while the mark is being written
+  let seen;
+  await launchSecond(() => ok("{}"), (w) => Object.defineProperty(fake.files, REMAINING, { get: () => { seen = w.busy; return FEATURES; } }));
+  assert.equal(seen, "t5");
+}
+{ // and it is written before the dialog closes
+  let closedAtWrite;
+  await launchSecond(() => ok("{}"), () => { fake.writes.push = (write) => { closedAtWrite = fake.closed.length; delete fake.writes.push; return fake.writes.push(write); }; });
+  assert.equal(closedAtWrite, 0);
+  assert.deepEqual(fake.writes, [[REMAINING, secondMarked, FEATURES]]); assert.deepEqual([fake.closed, fake.toasts], [["ov"], []]);
+}
+{ const w = await launchSecond(() => ({ code: 1, stdout: '{"error":"x"}', stderr: "" })); assert.deepEqual([fake.writes, fake.closed, w.busy], [[], [], null]); }
+const markNotWritten = (body) => [{ title: "Marque non écrite", body, level: "error" }];
+for (const [change, body] of [
+  [(w) => { w.machine = "vps"; }, "Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci."],
+  [() => { fake.files[REMAINING] = "# Idées"; }, "La tâche a changé dans le fichier. Rouvre Start work."],
+  [() => { fake.files[REMAINING] = ioErr("illisible"); }, "illisible"],
+  [() => { fake.writeError = ioErr("périmé"); }, "périmé"],
+]) {
+  await launchSecond(() => ok("{}"), change);
+  assert.deepEqual([fake.toasts, fake.closed, fake.writes], [markNotWritten(body), ["ov"], []]);
+}
+// Marked and citing an issue: relaunched, its prompt has no mark. The mark is not text to filter on.
+{
+  const { w, cx } = await taskTab("## Corrections\n- **A** (#12) : a\n  (lancée le 2020-01-02)\n");
+  fake.respond = () => ok("{}"); const n = fake.calls.length;
+  w.filter = "lancée"; assert.deepEqual(w.items(), []); w.filter = "";
+  w.input.fire("submit", { secondary: true }, cx); await cx.settle();
+  assert.deepEqual(fake.calls.slice(n), [TAB_NEW("A", "/bugfix **A** (#12) : a (docs/reste-a-faire.md, section Corrections, issue #12)")]);
+  assert.deepEqual(fake.writes.map(([, text]) => text), [`## Corrections\n- **A** (#12) : a\n  (lancée le ${TODAY})\n`]);
+}
+// A PR, an issue or a ticket: nothing is written.
+for (const [tab, item] of [["pr", toReview], ["issue", issue], ["jira", { ...alice, assigneeName: "" }]]) {
+  const { cx, enter } = dialog(tab, item);
+  enter(true); await cx.settle();
+  assert.deepEqual([fake.closed, fake.writes], [["ov"], []], tab);
+}
+// The panel's mark button: writes or clears the mark, redraws, keeps the task selected and the dialog open.
+const click = (w, cx, id) => { w.render(cx); fake.clicks[id](null, cx); };
+{
+  const { w, cx, key } = await taskTab();
+  key("down");
+  const drawn = [];
+  cx.notify = () => drawn.push([w.busy, w.items()[1]?.launched]);
+  const focus = fake.focus;
+  click(w, cx, "sw-mark"); await cx.settle();
+  assert.deepEqual(fake.writes, [[REMAINING, secondMarked, FEATURES]]);
+  assert.deepEqual(drawn, [["t5", ""], [null, TODAY]]);
+  assert.deepEqual([w.at, w.items()[w.at].title, fake.closed, fake.toasts, fake.focus], [1, "Autre", [], [], focus + 1]);
+  fake.files[REMAINING] = secondMarked;
+  click(w, cx, "sw-mark"); await cx.settle();
+  assert.deepEqual(fake.writes[1], [REMAINING, FEATURES, secondMarked]);
+  assert.deepEqual([w.at, w.items()[1].launched], [1, ""]);
+}
+{ // a point added above since the dialog opened, and a filter: the same task stays selected
+  const { w, cx } = await taskTab();
+  w.filter = "autre";
+  fake.files[REMAINING] = FEATURES.replace("1. **Duels", "1. **Autre neuf** : n.\n1. **Duels");
+  click(w, cx, "sw-mark"); await cx.settle();
+  assert.deepEqual([w.filter, w.items().map((i) => i.title), w.items()[w.at].title], ["autre", ["Autre neuf", "Autre"], "Autre"]);
+}
+{ // a point whose issue the Issues tab lists stays hidden
+  const { w, cx } = await taskTab(CORRECTIONS);
+  w.lists.issue = [{ id: "#12" }]; w.lists.task = w.lists.task.slice(1);
+  click(w, cx, "sw-mark"); await cx.settle();
+  assert.deepEqual(titles(w), ["Export"]);
+}
+for (const [change, body] of [
+  [(w) => { w.machine = "vps"; }, "Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci."],
+  [() => { fake.files[REMAINING] = "# Idées"; }, "La tâche a changé dans le fichier. Rouvre Start work."],
+  [() => { fake.files[REMAINING] = ioErr("illisible"); }, "illisible"],
+  [() => { fake.writeError = ioErr("périmé"); }, "périmé"],
+]) {
+  const { w, cx } = await taskTab();
+  const before = w.lists.task; change(w);
+  click(w, cx, "sw-mark"); await cx.settle();
+  assert.deepEqual([fake.toasts, fake.closed, w.busy], [markNotWritten(body), [], null]);
+  assert.equal(w.lists.task, before);
+}
+// While the mark is being written, or an agent started, everything else is ignored.
+const PANEL_BUTTONS = ["sw-mark", "sw-done"];
+for (const id of PANEL_BUTTONS) {
+  const { w, cx, key } = await taskTab();
+  click(w, cx, id);
+  const outside = () => [fake.calls.length, fake.reads.length];
+  const [before, busy] = [outside(), w.busy];
+  for (const other of PANEL_BUTTONS) click(w, cx, other);
+  for (const secondary of [true, false]) w.input.fire("submit", { secondary }, cx);
+  fake.clicks = {}; w.render(cx);
+  const starts = Object.keys(fake.clicks).filter((name) => name.startsWith("sw-start-"));
+  assert.ok(starts.length, id);
+  for (const start of starts) fake.clicks[start](null, cx);
+  key("escape"); w.dismiss(); w.rowClick(w.items()[1], 1, cx);
+  assert.deepEqual([busy, w.busy, outside(), w.at, fake.closed], ["t4", "t4", before, 0, []], id);
+  await cx.settle();
+}
+{ // another tab by the time it is written: its selection does not move
+  const { w, cx } = await taskTab();
+  click(w, cx, "sw-mark");
+  w.tab = "pr"; w.lists.pr = [toReview, { ...toReview, id: "#6" }]; w.at = 1;
+  await cx.settle();
+  assert.equal(w.at, 1);
+}
+// No list, no panel: loading, error, nothing matching the filter.
+for (const change of [(w) => { w.lists.task = null; }, (w) => { w.lists.task = { error: "x" }; }, (w) => { w.filter = "zzz"; }]) {
+  const { w, cx } = await taskTab();
+  change(w); fake.ids = []; w.render(cx);
+  assert.equal(fake.ids.some((id) => PANEL_BUTTONS.includes(id)), false);
+}
+// Solder: an agent on /todo done for the selected task; Start work writes nothing itself.
+const DONE_SECOND = TAB_NEW("Solder Autre", "/todo done 2 (docs/reste-a-faire.md, section Features) : Autre");
+for (const machine of [null, "vps"]) {
+  const { w, cx, key } = await taskTab();
+  key("down"); w.machine = machine; fake.respond = () => ok("{}");
+  const [n, focus] = [fake.calls.length, fake.focus];
+  click(w, cx, "sw-done"); await cx.settle();
+  assert.deepEqual([fake.calls.slice(n), fake.closed, fake.writes, fake.toasts, fake.focus], [[DONE_SECOND], ["ov"], [], [], focus + 1]);
+}
+{ // name: « Solder » then the title cut at 30 characters
+  const { w, cx } = await taskTab("## Features\n- **Un titre vraiment très long pour un onglet** : x.\n");
+  fake.respond = () => ok("{}"); const n = fake.calls.length;
+  click(w, cx, "sw-done"); await cx.settle();
+  assert.deepEqual(fake.calls.slice(n), [TAB_NEW("Solder Un titre vraiment très long po", "/todo done « Un titre vraiment très long pour un onglet » (docs/reste-a-faire.md, section Features)")]);
+}
+{
+  const { w, cx } = await taskTab();
+  const before = w.lists.task; fake.respond = () => ({ code: 1, stdout: '{"error":"unknown space"}', stderr: "" });
+  click(w, cx, "sw-done"); await cx.settle();
+  assert.deepEqual([fake.toasts, fake.closed, fake.writes, w.busy], [[{ title: "Agent non lancé", body: "unknown space", level: "error" }], [], [], null]);
+  assert.equal(w.lists.task, before);
 }
 console.log("main ok");
