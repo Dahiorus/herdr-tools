@@ -9,3 +9,7 @@ Sans navigateur : `herdr-app do mod.open --name <mod>`, attendre le chargement a
   un faux gpui-kit qui note chaque appel (`fake.js` ne garde que les ids, les gestionnaires et les polices) : la
   relecture seule a manqué deux écarts de marge.
 - Un raccourci, un bloc de layout ou une prop ajouté ou modifié se décrit dans le README, dans le même commit.
+- Un test qui doit prouver un redessin passe un faux `cx.notify` qui note l'état à chaque appel : lire l'état de la
+  vue après coup, ou constater un appel à `exec`, ne prouve pas que l'écran est redessiné.
+- Un nouveau type d'élément dans une liste, ou une colonne vide retirée d'une ligne : relire toutes les largeurs fixes
+  de la ligne pour ce type, pas seulement la colonne citée par la spec.

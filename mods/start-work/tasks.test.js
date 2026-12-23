@@ -18,12 +18,17 @@ const FIXTURE = [
   /* 9 */ "2. ~~**Fait**~~ (PR #135) Caduc : remplacé.", "3. [x] **Coché** : fini.", "4. [ ] **À cocher** : reste.",
   /* 12 */ "- **Puce** (#42, spec) : texte.", "- **Puce citée** : voir (PR #131).", "- Sans gras : texte `code`.",
   /* 15 */ "", "Paragraphe hors liste.",
-  /* 17 */ "## Corrections", "", "5. **Correction** : non listée.",
+  /* 17 */ "## Corrections", "", "5. **Correction** (#7, revue) : listée.", "6. ~~**Faite**~~", "- [x] **Cochée** : finie.",
+  /* 22 */ "", "## Vérifications non faites", "", "- **Vérif** : ignorée.",
 ].join("\n");
 const tasks = parseTasks(FIXTURE);
 assert.deepEqual(tasks.map((t) => [t.key, t.id, t.title]), [
   ["t6", "1", "Duels en concours Campagne"], ["t11", "4", "À cocher"], ["t12", "#42", "Puce"],
-  ["t13", "", "Puce citée"], ["t14", "", "Sans gras"],
+  ["t13", "", "Puce citée"], ["t14", "", "Sans gras"], ["t19", "5", "Correction"],
+]);
+assert.deepEqual(tasks.map((t) => [t.group, t.section, t.issue]), [
+  ["features", "Features", ""], ["features", "Features", ""], ["features", "Features", "#42"],
+  ["features", "Features", ""], ["features", "Features", ""], ["corrections", "Corrections", "#7"],
 ]);
 assert.equal(tasks[0].description, "**Duels en concours Campagne** : les tableaux\nne couvrent que TAEI.\n- sous-point");
 assert.equal(tasks[1].description, "**À cocher** : reste.");
@@ -33,10 +38,25 @@ assert.ok(tasks.every((t) => t.meta === ""));
 assert.deepEqual(parseTasks(FIXTURE.replaceAll("\n", "\r\n")), tasks);
 // Tab-indented continuation; [X] upper case is done.
 assert.equal(parseTasks("## Features\n1. **A** : x\n\tsuite\n2. [X] **B** : y")[0].description, "**A** : x\nsuite");
-// Features after Corrections, case ignored; no Features → null; ### only closes the item.
-assert.deepEqual(parseTasks("## Corrections\n- **C** : c\n## features à venir\n- **F** : f").map((t) => t.title), ["F"]);
+// Features first whatever the file's order, case ignored; neither section → null; ### only closes the item.
+const MIXED = parseTasks("## Features\n- **A** : a\n## corrections\n- **C** : c\n## features à venir \n- **F** : f");
+assert.deepEqual(MIXED.map((t) => [t.title, t.group, t.section]), [["A", "features", "Features"], ["F", "features", "features à venir"], ["C", "corrections", "corrections"]]);
+assert.deepEqual(parseTasks("## Correction à revoir\n- **A** : a").map((t) => [t.group, t.section]), [["corrections", "Correction à revoir"]]);
+assert.deepEqual(parseTasks("## Corrections\n- ~~**A**~~"), []); // the section counts, not its points
+assert.equal(parseTasks(""), null);
+assert.equal(parseTasks("# Corrections\n- **A** : a"), null); // level 1: not a section
+// The issue is the #n right after the bold title only.
+const issues = (point) => parseTasks(`## Corrections\n${point}`).map((t) => t.issue);
+assert.deepEqual(issues("- **A** : voir (#12)"), [""]);
+assert.deepEqual(issues("- **A** (PR #12) : a"), [""]);
+assert.deepEqual(issues("- Sans gras (#12)"), [""]);
+assert.deepEqual(issues("- **Titre sur\n  deux lignes** (#12) : a"), [""]);
+assert.deepEqual(issues("3. **A** (#12)"), ["#12"]); // no colon
+assert.deepEqual(issues("- **A** (#327, #335) : a"), ["#327"]);
 assert.equal(parseTasks("# Idées\n- **A** : a"), null);
 assert.equal(parseTasks("## Features\n1. **A** : a\n### Détail\n   pas dans A")[0].description, "**A** : a");
+// Points under a ### of the section are still listed.
+assert.deepEqual(parseTasks("## Features\n### Lot 1\n- **A** : a").map((t) => t.title), ["A"]);
 // Titles: backticks and italics removed.
 assert.equal(parseTasks("## Features\n54. **`assets/print/scorecards-pdf.js` au-delà de 200 lignes** (*dette*) : x")[0].title, "assets/print/scorecards-pdf.js au-delà de 200 lignes");
 assert.equal(parseTasks("## Features\n- Un *mot* sans gras")[0].title, "Un mot sans gras"); // no colon: the whole line
@@ -58,4 +78,12 @@ assert.equal(repoWithoutJira(false, { error: "x" }), false);
 assert.deepEqual(taskList({ error: "x" }), { error: "x" });
 assert.deepEqual(taskList({ tasks: null }), []);
 assert.equal(taskName({ title: "Recette navigateur des écrans du lot 5" }), "Recette navigateur des écrans");
+// A Corrections point whose issue the Issues tab lists is left out; without that list, everything stays.
+const [listed, unlisted, feature] = [{ group: "corrections", issue: "#12" }, { group: "corrections", issue: "" }, { group: "features", issue: "#12" }];
+const found = { tasks: [feature, listed, unlisted] };
+assert.deepEqual(taskList(found, [{ id: "#12", group: "toFix" }]), [feature, unlisted]);
+assert.deepEqual(taskList(found, [{ id: "#12", group: "fixing" }]), [feature, unlisted]);
+assert.deepEqual(taskList(found, [{ id: "#120" }]), found.tasks);
+assert.deepEqual(taskList(found, []), found.tasks);
+assert.deepEqual(taskList(found, { error: "HTTP 502" }), found.tasks);
 console.log("tasks ok");

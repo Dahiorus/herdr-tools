@@ -23,7 +23,8 @@ export const skillFor = (type) => /^(bug|bogue)$/i.test(type) ? "/bugfix" : /^(e
 
 // "1" is the point's number in the remaining-work file ("1.", "point 1"), "#42" a GitHub issue, "" nothing to point at.
 const taskRef = (id) => (id.startsWith("#") ? `, issue ${id}` : id ? `, point ${id}` : "");
-const taskTask = (t) => `/feature ${t.description.split("\n").map((l) => l.trim()).filter(Boolean).join(" ")} (${t.path}${taskRef(t.id)})`;
+const oneLine = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean).join(" ");
+const taskTask = (t) => `${groupOf(t).skill} ${oneLine(t.description)} (${t.path}, section ${t.section}${taskRef(t.id)})`;
 
 const groupOf = (item) => GROUPS.find((g) => g.id === item.group);
 
@@ -77,10 +78,12 @@ export async function takeWith(steps, run) {
 const groupFooter = (key, group) => { const { hint } = groupOf({ group }); return hint ? `Entrée ouvrir · ${key}+Entrée ${hint}` : "Entrée ouvrir"; };
 
 export const footerText = (tab, platform, confirming, empty, group) => {
+  if (confirming) return `${confirming.item.id} est attribué à ${confirming.item.assigneeName}. Le prendre ? Entrée oui · Échap non`;
+  if (empty || (tab === "pr" && !group)) return null;
   const key = platform === "macos" ? "Cmd" : "Ctrl";
-  return confirming ? `${confirming.item.id} est attribué à ${confirming.item.assigneeName}. Le prendre ? Entrée oui · Échap non` :
-    empty || (tab === "pr" && !group) ? null :
-    group ? groupFooter(key, group) : `${tab === "task" ? "" : "Entrée ouvrir · "}${key}+Entrée lancer le travail`;
+  const launch = `${key}+Entrée lancer le travail`;
+  if (tab === "task") return launch; // grouped too, but a task has no page to open
+  return group ? groupFooter(key, group) : `Entrée ouvrir · ${launch}`;
 };
 
 // `herdr-app do` prints {"error": …} on failure; else firstLine.

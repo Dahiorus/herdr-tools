@@ -15,14 +15,25 @@ const titleOf = (text) => {
   return raw.replace(/[`*]/g, "").replace(/\b_+|_+\b/g, "").trim();
 };
 
+// Les deux sortes de sections lues, dans l'ordre d'affichage de leurs groupes (GROUPS, github.js).
+const SECTIONS = [["features", /^feature/i], ["corrections", /^correction/i]];
+
+const sectionOf = (name) => {
+  const group = SECTIONS.find(([, pattern]) => pattern.test(name))?.[0];
+  return group ? { group, section: name.trim() } : null;
+};
+
+const issueOf = (description) => description.match(/^\*\*.+?\*\*\s*\((#\d+)\b/)?.[1] ?? "";
+
 function closeTask(current, tasks) {
   if (!current) return;
   const lines = [...current.lines];
   lines[0] = lines[0].replace(/^\[ \] /, "");
   if (/^(~~|\[x\])/i.test(lines[0])) return;
   const description = lines.join("\n").trimEnd();
-  const id = current.number || description.match(/^\*\*.+?\*\*\s*\((#\d+)\b/)?.[1] || "";
-  tasks.push({ key: `t${current.line}`, id, title: titleOf(description), description, meta: "" });
+  const { line, number, group, section } = current;
+  const issue = issueOf(description);
+  tasks.push({ key: `t${line}`, id: number || issue, group, section, issue, title: titleOf(description), description, meta: "" });
 }
 
 const unindent = (text) => text.replace(/^(?: {1,4}|\t)/, "");
@@ -30,8 +41,8 @@ const unindent = (text) => text.replace(/^(?: {1,4}|\t)/, "");
 // Un titre ferme la tâche en cours ; seul un titre de niveau 1 ou 2 change de section.
 function readHeading(state, [, marks, name], close) {
   close();
-  if (marks.length <= 2) state.inSection = marks.length === 2 && /^feature/i.test(name);
-  state.seen ||= state.inSection;
+  if (marks.length <= 2) state.section = marks.length === 2 ? sectionOf(name) : null;
+  state.seen ||= Boolean(state.section);
 }
 
 // Fait avancer l'état d'une ligne : titre, puce, suite ou fin de tâche.
@@ -41,22 +52,28 @@ function readLine(state, text, line) {
   const heading = !fence && !state.fenced && text.match(/^(#+)\s+(.*)/);
   if (fence) state.fenced = !state.fenced;
   if (heading) return readHeading(state, heading, close);
-  if (!state.inSection) return;
+  if (!state.section) return;
   const item = fence || state.fenced ? null : text.match(/^(?:(\d+)\.|[-*])\s+(.*)/);
-  if (item) { close(); state.current = { line, number: item[1] ?? "", lines: [item[2]] }; }
+  if (item) { close(); state.current = { ...state.section, line, number: item[1] ?? "", lines: [item[2]] }; }
   else if (fence || state.fenced || text.trim() === "" || /^\s/.test(text)) state.current?.lines.push(unindent(text));
   else close();
 }
 
 export function parseTasks(md) {
-  const state = { tasks: [], current: null, inSection: false, seen: false, fenced: false };
+  const state = { tasks: [], current: null, section: null, seen: false, fenced: false };
   md.split(/\r?\n/).forEach((text, line) => readLine(state, text, line));
   closeTask(state.current, state.tasks);
-  return state.seen ? state.tasks : null;
+  return state.seen ? SECTIONS.flatMap(([group]) => state.tasks.filter((t) => t.group === group)) : null;
 }
 
 export const repoWithoutJira = (noJiraProfile, found) => noJiraProfile || Array.isArray(found?.tasks);
 
-export const taskList = (found) => (found.error ? { error: found.error } : (found.tasks ?? []));
+// Un point de Corrections dont l'onglet Issues liste déjà l'issue y ferait doublon : il se suit là.
+// Sans cette liste (chargement en échec), rien n'est retiré.
+export function taskList(found, issues) {
+  if (found.error) return { error: found.error };
+  const listed = Array.isArray(issues) ? issues.map((i) => i.id) : [];
+  return (found.tasks ?? []).filter((t) => t.group !== "corrections" || !listed.includes(t.issue));
+}
 
 export const taskName = (item) => item.title.slice(0, 30).trimEnd();

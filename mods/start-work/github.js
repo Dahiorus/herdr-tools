@@ -30,6 +30,8 @@ export const GROUPS = [
   { id: "mineAll", label: "Mes PR", ...COMMENTS },
   { id: "toFix", label: "À corriger", kind: "issue", button: "Lancer", hint: "lancer le travail" },
   { id: "fixing", label: "En cours de correction" },
+  { id: "features", label: "Features", kind: "task", button: "Lancer", skill: "/feature" },
+  { id: "corrections", label: "Corrections", kind: "task", button: "Lancer", skill: "/bugfix" },
 ];
 
 // My open PRs with their review threads. 50 PRs and the last 100 threads per PR: more is unreadable anyway, and the newest threads are the pending ones (issue #10).

@@ -54,15 +54,18 @@ skill `/todo`, lu seulement : ses conventions sont traduites en tâches à la fr
 | Repo sans Jira | Repo dont le travail ne se suit pas dans Jira mais dans son reste à faire ; l'onglet Tâches y remplace l'onglet Jira | `repoWithoutJira` | projet perso |
 | Profil sans Jira | Profil `/profile` dont `enabledPlugins` désactive `atlassian@claude-plugins-official` (aujourd'hui `perso`) | `noJira`, `noJiraProfile` | profil perso |
 | Reste à faire | Fichier versionné du repo qui fait foi pour ce qu'il reste à faire (features, corrections…), tenu par la skill `/todo` | `docs/reste-a-faire.md` (casse variable), trouvé comme `/todo` le trouve ; `remainingWorkFile` | todo, TODO, backlog |
-| Tâche | Point ouvert du reste à faire de la section Features : ni rayé (ligne qui commence par `~~`, même suivie de texte non rayé) ni coché (`[x]`) | onglet `task` | ticket, issue, point (dans l'interface) |
-| Numéro de tâche | Numéro d'origine du point dans le reste à faire, cité ailleurs (« point 9 ») ; jamais recalculé | — | rang, index |
+| Tâche | Point ouvert du reste à faire, de la section Features, ou de la section Corrections sauf si l'onglet Issues liste l'issue qu'il cite juste après son titre (il se suit alors là) : ni rayé (ligne qui commence par `~~`, même suivie de texte non rayé) ni coché (`[x]`) | onglet `task` | ticket, issue, point (dans l'interface) |
+| Numéro de tâche | Numéro d'origine du point dans le reste à faire, cité ailleurs (« point 9 ») ; jamais recalculé ; ne désigne une tâche qu'avec sa section (deux sections peuvent avoir un point 1) | — | rang, index |
 | Identifiant de tâche | Ce qui désigne une tâche dans la liste : son numéro de tâche, sinon le `#n` de l'issue citée juste après son titre ; peut manquer | `id` d'un élément `task` (distinct de sa clé interne `key`, position dans le fichier) | index, rang |
-| Section | Rubrique du reste à faire où se range une tâche (Features, Corrections…) | titre `##` du fichier | catégorie, type |
+| Section | Rubrique du reste à faire où se range un point (Features, Corrections, Vérifications non faites…) ; seules Features et Corrections donnent des tâches, et la section décide de la skill lancée : `/feature` pour Features, `/bugfix` pour Corrections | titre `##` du fichier, `section` d'un élément `task` | catégorie, type |
+| Correction | Tâche de la section Corrections : défaut ou reliquat à reprendre sur l'existant ; un point de Corrections dont l'issue citée juste après son titre est listée dans l'onglet Issues n'en est pas une, il se suit là | tâche du groupe `corrections` | bug, issue, PR de correction (autre notion) |
+| Groupe de tâches | Partie de l'onglet Tâches qui rassemble les tâches des sections de même sorte (titre qui commence par « Feature », ou par « Correction ») : « Features », puis « Corrections » | groupes `features`, `corrections` (`GROUPS`) | section (réservé au fichier), catégorie |
+| Prompt de lancement | Première demande donnée à l'agent quand on lance le travail ; pour une tâche : la skill, la description du besoin, puis où la retrouver (chemin du reste à faire, section, identifiant s'il existe) | `agentTask` | — |
 | Description du besoin | Texte complet d'une tâche (titre compris), affiché à droite de la liste pour la tâche sélectionnée | `descriptionPanel` | détail, résumé |
 
 Invariants : la liste ne montre que du travail ouvert ; une PR brouillon est une PR ouverte ; une PR est dans un seul
 groupe de PR (une de mes PR est dans Retours sur mes PR ou dans Mes PR, jamais les deux) ; une issue est dans un seul groupe d'issues ; les approbations se comptent une par relecteur, sur son dernier avis décisif ; Start work ne modifie
-jamais le reste à faire (seule la skill `/todo` le tient) ; un numéro de tâche est celui du fichier, jamais renuméroté ; une PR fusionnée ou fermée n'est jamais une PR de correction.
+jamais le reste à faire (seule la skill `/todo` le tient) ; un numéro de tâche est celui du fichier, jamais renuméroté ; une tâche est dans un seul groupe de tâches, celui de la sorte de sa section ; le prompt de lancement d'une tâche nomme toujours sa section ; une PR fusionnée ou fermée n'est jamais une PR de correction.
 
 ## Contexte : Panneau PR
 

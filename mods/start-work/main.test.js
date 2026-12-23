@@ -376,7 +376,7 @@ const ioErr = (m) => new Error(m);
 
 // Launch a task: Ctrl+Enter opens /feature in a tab named after the task; nothing is written, no acli.
 const taskTab = async (remaining = FEATURES) => { const r = await loaded({ [PROFILES]: NO_JIRA, [REMAINING]: remaining }); r.w.tab = "task"; r.w.space = "s1"; return r; };
-const TASK1 = TAB_NEW("Duels en concours Campagne", "/feature **Duels en concours Campagne** : les tableaux. (docs/reste-a-faire.md, point 1)");
+const TASK1 = TAB_NEW("Duels en concours Campagne", "/feature **Duels en concours Campagne** : les tableaux. (docs/reste-a-faire.md, section Features, point 1)");
 {
   const { w, cx } = await taskTab();
   fake.respond = () => ok("{}");
@@ -435,4 +435,100 @@ const TASK1 = TAB_NEW("Duels en concours Campagne", "/feature **Duels en concour
   assert.equal(build(0).shown, false);
 }
 
+// Two groups: ↓ and ↑ cross from one to the other; both have a point 1, Ctrl+Enter and the button launch the right one.
+const BOTH = "# R\n\n## Corrections\n\n1. **Compteurs** : c.\n\n## Features\n\n1. **Duels** : d.\n";
+const COMPTEURS = TAB_NEW("Compteurs", "/bugfix **Compteurs** : c. (docs/reste-a-faire.md, section Corrections, point 1)");
+{
+  const { w, cx, key } = await taskTab(BOTH);
+  assert.deepEqual(w.items().map((i) => i.title), ["Duels", "Compteurs"]);
+  key("down"); assert.equal(w.items()[w.at].title, "Compteurs");
+  assert.equal(fake.scrolls.at(-1), 3); // title, Duels, title, Compteurs
+  key("up"); assert.equal(w.items()[w.at].title, "Duels");
+  key("down");
+  fake.respond = () => ok("{}"); const n = fake.calls.length;
+  w.input.fire("submit", { secondary: true }, cx); await cx.settle();
+  assert.deepEqual(fake.calls.slice(n), [COMPTEURS]);
+}
+{
+  const { w, cx } = await taskTab(BOTH);
+  w.render(cx); fake.respond = () => ok("{}"); const n = fake.calls.length;
+  fake.clicks[`sw-start-${w.items()[1].key}`](null, cx); await cx.settle();
+  assert.deepEqual(fake.calls.slice(n), [COMPTEURS]);
+}
+// No Jira source: a Corrections section alone is enough for Tâches; a Jira source keeps Jira.
+const CORRECTIONS = "# R\n\n## Corrections\n\n- **Compteurs** (#12) : c.\n- **Export** : e.\n";
+{ const { w } = await loaded({ [PROFILES]: WITH_JIRA, [REMAINING]: CORRECTIONS }); assert.equal(w.third, "task"); }
+{ const { w } = await loaded({ [PROFILES]: WITH_JIRA, [CONFIG]: SRC, [REMAINING]: CORRECTIONS }); assert.equal(w.third, "jira"); }
+// Tâches waits for the issues. gated(): a load held on the calls that `held` picks, until open().
+const ISSUE_12 = JSON.stringify([{ number: 12, title: "Compteurs", author: { login: "alice" }, url: "u12" }]);
+const isIssueList = (_c, a) => a.includes("issue");
+const isFileList = (_c, a) => a[0] === "ls-files";
+const tick = () => new Promise((r) => setTimeout(r, 5));
+async function gated(files, held, issues = ok(ISSUE_12), ls = "docs/reste-a-faire.md\0") {
+  let open; const gate = new Promise((r) => { open = r; });
+  const answer = (c, a) => (isIssueList(c, a) ? issues : respondLoad(ls)(c, a));
+  reset(async (c, a) => { if (held(c, a)) await gate; return answer(c, a); }, files);
+  const cx = makeCx(), w = new StartWork();
+  w.init({}, cx);
+  Object.assign(w, { space: "s1", cwd: "/repo", machine: null });
+  const loading = w.load(cx);
+  await tick();
+  return { w, cx, open: async () => { open(); await loading; } };
+}
+const titles = (w) => w.lists.task.map((i) => i.title);
+{ // file read first: the tab is there, loading; nothing to launch; the point of a listed issue never shows
+  const { w, cx, open } = await gated({ [PROFILES]: NO_JIRA, [REMAINING]: CORRECTIONS }, isIssueList);
+  assert.deepEqual([w.third, w.lists.task], ["task", null]);
+  w.tab = "task"; w.render(cx);
+  fake.keyDown({ key: "down", modifiers: { shift: false } }, cx); assert.equal(w.at, 0);
+  const n = fake.calls.length;
+  w.input.fire("submit", { secondary: true }, cx); await cx.settle();
+  assert.equal(fake.calls.length, n);
+  await open();
+  assert.deepEqual(titles(w), ["Export"]);
+}
+{ // issues first
+  const { w, open } = await gated({ [PROFILES]: NO_JIRA, [REMAINING]: CORRECTIONS }, isFileList);
+  assert.deepEqual([w.third, w.lists.issue.length], [null, 1]);
+  await open();
+  assert.deepEqual(titles(w), ["Export"]);
+}
+{ // issues in error, then unreadable profiles: nothing hidden
+  const { w, open } = await gated({ [PROFILES]: NO_JIRA, [REMAINING]: CORRECTIONS }, isIssueList, { code: 1, stdout: "", stderr: "HTTP 502" });
+  await open();
+  assert.deepEqual([w.lists.issue.error, titles(w)], ["HTTP 502", ["Compteurs", "Export"]]);
+  const b = await loaded({ [PROFILES]: ioErr("absent"), [REMAINING]: CORRECTIONS });
+  assert.deepEqual(titles(b.w), ["Compteurs", "Export"]);
+}
+{ // remaining work unreadable: its error waits too
+  const { w, open } = await gated({ [PROFILES]: NO_JIRA }, isIssueList, ok("[]"), "src/a.js\0");
+  assert.deepEqual([w.third, w.lists.task], ["task", null]);
+  await open();
+  assert.ok(w.lists.task.error.startsWith("Pas de reste à faire dans o/r"));
+}
+{ // every Corrections point hidden: still Tâches, empty
+  const { w, open } = await gated({ [PROFILES]: WITH_JIRA, [REMAINING]: "## Features\n\n## Corrections\n- **Compteurs** (#12) : c." }, isIssueList);
+  await open();
+  assert.deepEqual([w.third, w.lists.task], ["task", []]);
+}
+{ // Jira does not wait
+  const { w, open } = await gated({ [PROFILES]: WITH_JIRA, [CONFIG]: SRC }, isIssueList);
+  assert.deepEqual([w.lists.issue, w.lists.jira], [null, []]);
+  await open();
+}
+{ // Tâches is drawn while the issues are pending
+  const { loadThird } = await import("./jiraTab.js");
+  reset(respondLoad("docs/reste-a-faire.md\0"), { [REMAINING]: CORRECTIONS });
+  const view = { repo: "o/r", lists: {} }, drawn = [];
+  loadThird(view, true, new Promise(() => {}), { cwd: "/repo" }, { notify: () => drawn.push([view.third, view.lists.task]) });
+  await tick();
+  assert.deepEqual(drawn, [["task", null]]);
+}
+{ // Tâches is drawn again once its list is there
+  const { loadThird } = await import("./jiraTab.js");
+  reset(respondLoad("docs/reste-a-faire.md\0"), { [REMAINING]: CORRECTIONS });
+  const view = { repo: "o/r", lists: { issue: [] } }, drawn = [];
+  await loadThird(view, true, null, { cwd: "/repo" }, { notify: () => drawn.push(view.lists.task?.length ?? null) });
+  assert.deepEqual(drawn, [null, 2]);
+}
 console.log("main ok");

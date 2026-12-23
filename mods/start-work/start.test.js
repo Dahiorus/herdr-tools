@@ -14,15 +14,25 @@ assert.equal(tabError({ code: 1, stdout: '{\n  "error": "no space \\"nope\\""\n}
 assert.equal(tabError({ code: 1, stdout: "", stderr: "boom\nmore" }), "boom");
 assert.equal(firstLine({ code: 1, stdout: "out", stderr: "err\nmore" }), "err");
 assert.equal(firstLine({ code: 1, stdout: "out\nmore", stderr: "" }), "out");
-const task = { id: "1", title: "Duels en concours Campagne", description: "**Duels en concours Campagne** : les tableaux\n  ne couvrent que TAEI.", path: "docs/reste-a-faire.md" };
+const task = { id: "1", title: "Duels en concours Campagne", description: "**Duels en concours Campagne** : les tableaux\n  ne couvrent que TAEI.", path: "docs/reste-a-faire.md", group: "features", section: "Features" };
 const D = "/feature **Duels en concours Campagne** : les tableaux ne couvrent que TAEI.";
-assert.equal(agentTask("task", task), `${D} (docs/reste-a-faire.md, point 1)`);
-assert.equal(agentTask("task", { ...task, id: "#42" }), `${D} (docs/reste-a-faire.md, issue #42)`);
-assert.equal(agentTask("task", { ...task, id: "" }), `${D} (docs/reste-a-faire.md)`);
-assert.equal(agentTask("task", { ...task, description: "**A** : a\n\n  b" }), "/feature **A** : a b (docs/reste-a-faire.md, point 1)"); // internal blank line: one space
+assert.equal(agentTask("task", task), `${D} (docs/reste-a-faire.md, section Features, point 1)`);
+assert.equal(agentTask("task", { ...task, id: "#42" }), `${D} (docs/reste-a-faire.md, section Features, issue #42)`);
+assert.equal(agentTask("task", { ...task, id: "" }), `${D} (docs/reste-a-faire.md, section Features)`);
+assert.equal(agentTask("task", { ...task, description: "**A** : a\n\n  b" }), "/feature **A** : a b (docs/reste-a-faire.md, section Features, point 1)"); // internal blank line: one space
+const correction = { ...task, description: "**A** : a", group: "corrections", section: "Corrections" };
+assert.equal(agentTask("task", correction), "/bugfix **A** : a (docs/reste-a-faire.md, section Corrections, point 1)");
+assert.equal(agentTask("task", { ...correction, id: "#50" }), "/bugfix **A** : a (docs/reste-a-faire.md, section Corrections, issue #50)");
+assert.equal(agentTask("task", { ...correction, id: "" }), "/bugfix **A** : a (docs/reste-a-faire.md, section Corrections)");
+assert.equal(agentTask("task", { ...task, id: "2", description: "**A** : a", section: "Features globales", path: "docs/RESTE-A-FAIRE.md" }), "/feature **A** : a (docs/RESTE-A-FAIRE.md, section Features globales, point 2)");
 assert.equal(footerText("task", "linux", null, false), "Ctrl+Entrée lancer le travail");
 assert.equal(footerText("task", "macos", null, false), "Cmd+Entrée lancer le travail");
 assert.equal(footerText("task", "linux", null, true), null);
+for (const group of ["features", "corrections"]) {
+  assert.equal(launchKind("task", { ...task, group }), "task");
+  assert.equal(startLabel("task", { ...task, group }), "Lancer");
+  assert.equal(footerText("task", "linux", null, false, group), "Ctrl+Entrée lancer le travail"); // no page to open
+}
 console.log("start ok");
 
 const ticket = (o) => ({ id: "POSO-127", url: "https://x.atlassian.net/browse/POSO-127", type: "Story",

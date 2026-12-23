@@ -16,17 +16,20 @@ const startButton = (i, start, t) => h_flex().w(80).flex_none().justify_end().ch
     .on_click((_e, cx) => { cx.stop_propagation(); start.onStart(cx); })
     .child(start.label ?? ""));
 
-export const listRow = (i, tab, selected, t, onClick, start) =>
+// Tasks: a narrow id column, none at all when no task of the list has an id.
+export const idWidth = (tab, list) => (tab !== "task" ? 90 : list.some((i) => i.id) ? 48 : 0);
+
+export const listRow = (i, tab, selected, t, onClick, start, idW = 90) =>
   h_flex().id(`sw-${tab}-${i.key ?? i.id}`).flex_none().h(32).px(10).gap(10).items_center().rounded(7).cursor_pointer()
     .when(selected, (el) => el.bg(t.hover))
     .hover((s) => s.bg(t.hover))
     .on_click(onClick)
     .when(Boolean(start), (el) => el.on_hover((h, cx) => start.onHover(h, cx)))
-    .child(div().w(90).flex_none().truncate().text_color(t.accent).child(i.id))
+    .when(idW > 0, (el) => el.child(div().w(idW).flex_none().truncate().text_color(t.accent).child(i.id)))
     .child(div().flex_1().truncate().text_color(t.foreground).child(i.title))
-    .child(div().w(150).flex_none().truncate().text_right().text_size(11).text_color(t[metaColor(i)] ?? t.dim).when(Boolean(metaColor(i)), (el) => el.font_semibold())
-      .child(start?.busy ? "Prise en charge…" : i.meta))
-    .when(Boolean(i.tag || i.group), (el) => el.child(statusTag(i, t)))
+    .when(tab !== "task", (el) => el.child(div().w(150).flex_none().truncate().text_right().text_size(11).text_color(t[metaColor(i)] ?? t.dim).when(Boolean(metaColor(i)), (el) => el.font_semibold())
+      .child(start?.busy ? "Prise en charge…" : i.meta)))
+    .when(tab !== "task" && Boolean(i.tag || i.group), (el) => el.child(statusTag(i, t)))
     .when(Boolean(start), (el) => el.child(startButton(i, start, t)));
 
 export const groupTitle = ({ title, count }, t) =>

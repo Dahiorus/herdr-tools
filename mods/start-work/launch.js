@@ -129,7 +129,7 @@ const gitOut = async (args, on) => {
   return r.stdout;
 };
 
-// Remaining work read on the terminal's machine: {tasks} (null: no « Features » section) or {error}.
+// Remaining work read on the terminal's machine: {tasks} (null: no « Features » nor « Corrections » section) or {error}.
 export async function fetchTasks(repo, on) {
   try {
     const root = (await gitOut(["rev-parse", "--show-toplevel"], on)).trim();
