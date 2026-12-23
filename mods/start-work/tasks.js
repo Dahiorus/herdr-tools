@@ -77,6 +77,13 @@ export function parseTasks(md) {
 
 export const sameTask = (a, b) => a.section === b.section && a.description === b.description;
 
+// Le rang de la tâche dans la liste, ou -1 : même texte, sinon même section et même numéro (« #7 » est une issue).
+export function taskRank(list, task) {
+  const at = list.findIndex((t) => sameTask(t, task));
+  if (at >= 0 || !/^\d/.test(task.id)) return at;
+  return list.findIndex((t) => t.section === task.section && t.id === task.id);
+}
+
 // Le retrait des lignes de suite, sinon la largeur de « 1. » ou « - ».
 function markIndent([head, ...rest]) {
   const next = rest.find((text) => /^\s+\S/.test(text));

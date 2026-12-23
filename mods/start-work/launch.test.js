@@ -212,8 +212,8 @@ const OLD = "## Features\n1. **A** : a\n", NOW = "## Features\n1. **Neuf** : n\n
   const refused = async (file, machine, writeError = null) => { reset(gitOk, { [NOTES]: file }); fake.writeError = writeError; const found = await markTask(task, DAY, machine); assert.deepEqual(fake.writes, []); return found; };
   assert.deepEqual(await refused(OLD, "vps"), { error: "Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci." });
   assert.deepEqual(fake.reads, []); // not even read: the same path here may be another file
-  assert.deepEqual(await refused("## Features\n1. **A** : b\n", null), { error: "La tâche a changé dans le fichier. Rouvre Start work." });
-  assert.deepEqual(await refused(null, null), { error: "La tâche a changé dans le fichier. Rouvre Start work." });
+  assert.deepEqual(await refused("## Features\n1. **A** : b\n", null), { error: "La tâche a changé dans le fichier." });
+  assert.deepEqual(await refused(null, null), { error: "La tâche a changé dans le fichier." });
   assert.deepEqual(await refused(new Error("permission refusée\nligne 2"), null), { error: "permission refusée" });
   assert.deepEqual(await refused(OLD, null, new Error("file changed")), { error: "file changed" });
 }

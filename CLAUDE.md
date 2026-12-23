@@ -4,6 +4,10 @@ Sans navigateur : `herdr-app do mod.open --name <mod>`, attendre le chargement a
 (le `sleep` au premier plan est bloqué), `herdr-app shot`, puis `herdr-app do overlay.close` sans `--id`
 (avec, la commande peut répondre ok sans rien fermer) et vérifier la fermeture par `herdr-app status`.
 
+- `mod.open` prend le terminal focalisé : vérifier son dossier avec `herdr-app status` et `herdr-app ls` avant d'ouvrir.
+- Le WARN « stranded script tasks (… cx.timer.after) » de `herdr-app check` vient de la minuterie de focus de 600 ms
+  lancée dans `init` (`mods/start-work/main.js`) : ce n'est pas une régression.
+
 # Modifier un mod ou un layout
 
 - Avant d'affirmer qu'un changement ne modifie pas le rendu d'un mod, comparer l'arbre d'éléments avant et après avec

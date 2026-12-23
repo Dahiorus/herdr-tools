@@ -1,13 +1,15 @@
-// Third tab, Jira or Tâches: loads it. For Jira, reads the repo's source from .config.json, fetches its tickets,
-// saves a source typed once. Also takes a ticket over before its agent starts.
-import { readTextFile, writeTextFile, appHome, notify } from "herdr";
+// Third tab, Jira or Tâches: loads it, and refreshes the tasks while the window is open. For Jira, reads the repo's
+// source from .config.json, fetches its tickets, saves a source typed once. Also takes a ticket over before its agent
+// starts.
+import { readTextFile, writeTextFile, appHome, notify, window } from "herdr";
 import { jiraSource, withSource } from "./jira.js";
 import { fetchTickets, fetchTasks, assess, takeTicket } from "./launch.js";
-import { repoWithoutJira, taskList } from "./tasks.js";
+import { repoWithoutJira, taskList, taskRank } from "./tasks.js";
 
 // Hidden: Herdr reloads the mod when any other file of its folder is saved.
 const CONFIG = () => `${appHome()}/mods/start-work/.config.json`;
 const FIX = "À corriger dans mods/start-work/.config.json.";
+const REFRESH_MS = 5000;
 
 // True when .config.json has a source for the repo, or cannot be read (loadJira then shows why).
 async function hasJiraSource(view) {
@@ -25,10 +27,33 @@ export async function loadThird(view, noJiraProfile, issuesLoaded, on, cx) {
     cx.notify();
     await issuesLoaded;
     view.lists.task = taskList(found, view.lists.issue);
+    cx.timer.every(REFRESH_MS, (cx) => refreshTasks(view, on, cx));
     return cx.notify();
   }
   view.third = "jira";
   await loadJira(view, cx);
+}
+
+export function showTasks(view, found, item) {
+  view.lists.task = taskList(found, view.lists.issue);
+  if (view.tab === "task") view.hovered = null; // the rows moved under the pointer; other tabs keep their button
+  const at = item ? taskRank(view.items(), item) : -1;
+  if (at >= 0 && at !== view.at) view.select(at); // selecting scrolls; another tab or filtered out: the selection stays
+}
+
+// Reads the remaining work again, one read at a time. Dropped if a launch or a mark is running, or changed the list meanwhile.
+function refreshTasks(view, on, cx) {
+  if (view.busy || view.refreshing || !window()?.visible) return;
+  view.refreshing = true;
+  const before = view.lists.task;
+  cx.spawn(async (cx) => {
+    const found = await fetchTasks(view.repo, on);
+    view.refreshing = false;
+    if (view.busy || view.lists.task !== before) return;
+    if (JSON.stringify(taskList(found, view.lists.issue)) === JSON.stringify(before)) return;
+    showTasks(view, found, view.tab === "task" ? view.items()[view.at] : null);
+    cx.notify();
+  });
 }
 
 export async function loadJira(view, cx) {

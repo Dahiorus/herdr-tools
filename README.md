@@ -66,6 +66,9 @@ l'onglet Issues liste l'issue citée juste après son titre (« **Titre** (#42) 
 donc « Chargement… » tant que les issues n'ont pas répondu. La description de la tâche sélectionnée s'affiche à droite.
 Sans fichier, avec plusieurs fichiers ou un fichier illisible, l'onglet affiche le message d'erreur correspondant (profil
 sans Jira ; sinon l'onglet Jira reste).
+Tant que la fenêtre est ouverte, la liste suit le fichier, toutes les 5 secondes : la tâche sélectionnée le reste, même
+réécrite si elle garde son numéro ; soldée, elle laisse la sélection à celle qui prend sa place. Le rafraîchissement
+s'arrête pendant un lancement ou une marque, et quand la fenêtre de Herdr est cachée.
 
 `Ctrl+Entrée` (`Cmd+Entrée` sur macOS) ou « Lancer » ouvre un nouvel onglet Herdr nommé d'après le titre de la tâche
 (30 caractères au plus). Il y démarre `/feature` pour une tâche de Features, `/bugfix` pour une correction, avec

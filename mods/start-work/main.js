@@ -7,10 +7,10 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, ScrollHandle } from "gpui-base";
 import { focused, spaces, theme, props, closeOverlay, notify, window, home, readTextFile, checking } from "herdr";
-import { loadJira, saveJira, loadThird, startTicket, takeOver } from "./jiraTab.js";
+import { loadJira, saveJira, loadThird, showTasks, startTicket, takeOver } from "./jiraTab.js";
 import { profileAccount, noJira } from "./profile.js";
 import { matches } from "./filter.js";
-import { isoDay, sameTask, taskList } from "./tasks.js";
+import { isoDay } from "./tasks.js";
 import { agentTab, fetchGh, markTask, originRepo, openItem } from "./launch.js";
 import { launchAgent } from "./actions.js";
 import { footerText, launchKind, startLabel } from "./start.js";
@@ -128,15 +128,9 @@ export default class StartWork extends View {
     cx.spawn(async (cx) => {
       const found = await markTask(item, item.launched ? "" : isoDay(new Date()), this.machine);
       if (found.error) markNotWritten(found.error);
-      else this.showMarked(item, found);
+      else showTasks(this, found, item);
       this.busy = null; cx.notify();
     });
-  }
-
-  showMarked(item, found) {
-    this.lists.task = taskList(found, this.lists.issue);
-    const at = this.items().findIndex((other) => sameTask(other, item));
-    if (at >= 0) this.select(at); // another tab or filtered out: the selection stays
   }
 
   open(item, cx) { if (item?.url && !this.busy && !this.confirming) cx.spawn(() => openItem(item)); }

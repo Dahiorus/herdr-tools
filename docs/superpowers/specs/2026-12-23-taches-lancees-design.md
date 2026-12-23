@@ -92,7 +92,7 @@ puisque l'agent travaille. Après le bouton, il reste ouvert et la liste ne chan
 | Raison | Texte du toast |
 |---|---|
 | terminal sur une autre machine | « Le terminal est sur une autre machine : Start work n'écrit que sur celle-ci. » |
-| tâche introuvable à la relecture | « La tâche a changé dans le fichier. Rouvre Start work. » |
+| tâche introuvable à la relecture | « La tâche a changé dans le fichier. » (voir `2026-12-23-taches-rafraichies-design.md`) |
 | fichier illisible, ou modifié pendant l'écriture | l'erreur reçue |
 
 ### La liste
@@ -246,7 +246,7 @@ Hors périmètre de `2026-11-18-onglet-taches-design.md`, § 6, repris au point 
 régression.
 
 Hors périmètre ici : écrire la marque sur une machine distante, un raccourci clavier pour les deux boutons, lister les
-autres sections, relire le fichier pendant que la fenêtre est ouverte.
+autres sections, relire le fichier pendant que la fenêtre est ouverte (livré depuis : `2026-12-23-taches-rafraichies-design.md`).
 
 ## 7. Dette du code touché
 
