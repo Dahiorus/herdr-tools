@@ -1,7 +1,8 @@
 # Recette d'un mod
 
 Sans navigateur : `herdr-app do mod.open --name <mod>`, attendre le chargement avec `timeout 6 tail -f /dev/null`
-(le `sleep` au premier plan est bloqué), `herdr-app shot`, puis `herdr-app do overlay.close --id <mod>`.
+(le `sleep` au premier plan est bloqué), `herdr-app shot`, puis `herdr-app do overlay.close` sans `--id`
+(avec, la commande peut répondre ok sans rien fermer) et vérifier la fermeture par `herdr-app status`.
 
 # Modifier un mod ou un layout
 

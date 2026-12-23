@@ -127,7 +127,7 @@ index 34b1d12..d68dc36 100644
  try { a = activity(config); } catch (e) { a = { ok: false, error: e.message, days: [], projects: [] }; }
  const bindings = Object.values(config.bindings || {}).filter((b) => b.machine == null && b.repoRoot).map((b) => ({
 diff --git a/mods/mission-control-jarvis/main.js b/mods/mission-control-jarvis/main.js
-index 10c0ae3..fb78055 100644
+index 10c0ae3..33f41fc 100644
 --- a/mods/mission-control-jarvis/main.js
 +++ b/mods/mission-control-jarvis/main.js
 @@ -2,7 +2,11 @@
@@ -135,7 +135,7 @@ index 10c0ae3..fb78055 100644
  import { View, div, svg, image, PathBuilder } from "gpui-kit";
  import { v_flex, h_flex } from "gpui-base";
 -import { exec, agents, spaces, focused, knownAgents, notify, appHome, shared, setShared, run, props, nextCommand, openOverlay, closeOverlay } from "herdr";
-+import { exec, agents, spaces, focused, notify, appHome, shared, setShared, run, props, nextCommand, openOverlay, closeOverlay, window as hostWindow } from "herdr";
++import { exec, agents, spaces, panes, focused, notify, appHome, shared, setShared, run, props, nextCommand, openOverlay, closeOverlay, window as hostWindow } from "herdr";
 +// Adapté localement : les ▶ lancent les skills de claude-config au lieu de consignes génériques dans un worktree.
 +import { ticketStart, ticketChanged, prActions } from "./skills.js";
 +import { takeWith, tabError } from "./start.js";
@@ -155,11 +155,13 @@ index 10c0ae3..fb78055 100644
  const status = (k) => ({ working: C.cyan, blocked: C.red, done: C.green, idle: C.dim })[k];
  const HEAD = "Orbitron";
  const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-@@ -62,16 +61,11 @@ export default class Jarvis extends View {
+@@ -61,17 +60,12 @@ export default class Jarvis extends View {
+     this.width = 380;
      this.lastStatus = null;
      this.speech = Promise.resolve();
-     this.roots = {};        // space folder -> canonical repo root ("" when not a repo)
+-    this.roots = {};        // space folder -> canonical repo root ("" when not a repo)
 -    this.tools = null;      // installed coding agents
++    this.roots = {};        // folder -> canonical repo root ("" when not a repo)
      this.picker = null;     // { key, root } of the ticket whose agent picker is open
      this.launching = null;
      this.launchError = null;
@@ -172,7 +174,40 @@ index 10c0ae3..fb78055 100644
      // Keys / CLI: mission-control-jarvis.palette-arc | palette-mark | palette-stealth | brief | mute
      cx.spawn(async (cx) => {
        for (;;) {
-@@ -136,42 +130,15 @@ export default class Jarvis extends View {
+@@ -95,20 +89,23 @@ export default class Jarvis extends View {
+   }
+ 
+   resolveSpace(cx) {
+-    const sp = this.activeSpace();
+-    if (!sp || sp.machine || !sp.folder || sp.folder in this.roots) return;
+-    this.roots[sp.folder] = null;
+-    cx.spawn(async (cx) => {
+-      this.roots[sp.folder] = await repoRoot(sp.folder);
+-      cx.notify();
+-    });
++    const sp = this.activeSpace(), far = new Set(spaces().filter((s) => s.machine).map((s) => s.id));
++    const folders = [sp && !sp.machine && folderOf(sp), ...agents().filter((a) => !far.has(a.space)).map(folderOfAgent)];
++    for (const folder of folders) {
++      if (!folder || folder in this.roots) continue;
++      this.roots[folder] = null;
++      cx.spawn(async (cx) => {
++        this.roots[folder] = await repoRoot(folder);
++        cx.notify();
++      });
++    }
+   }
+ 
+   scope(d = this.data) {
+     const space = this.activeSpace();
+-    const root = space ? this.roots[space.folder] || null : null;
++    const folder = space && !space.machine ? folderOf(space) : null, root = this.roots[folder] || null;
+     const binding = root ? (d?.bindings || []).find((b) => b.root === root) || null : null;
+-    return { space, root, binding, all: this.prefs().scope === "all" };
++    return { space, root, locating: !!folder && this.roots[folder] == null, binding, all: this.prefs().scope === "all" };
+   }
+ 
+   issues(d = this.data, scoped = true) {
+@@ -136,42 +133,15 @@ export default class Jarvis extends View {
      return (this.data?.bindings || []).filter((b) => b.jira?.project === issue.project).map((b) => b.root);
    }
  
@@ -222,7 +257,7 @@ index 10c0ae3..fb78055 100644
    }
  
    launch(cx, job) {
-@@ -181,34 +148,29 @@ export default class Jarvis extends View {
+@@ -181,34 +151,29 @@ export default class Jarvis extends View {
      cx.notify();
      cx.spawn(async (cx) => {
        try {
@@ -236,7 +271,7 @@ index 10c0ae3..fb78055 100644
 -          if (!(sp.folder in this.roots)) this.roots[sp.folder] = await repoRoot(sp.folder);
 -          if (this.roots[sp.folder] === job.root) target = sp;
 +        // L'espace ouvert sur le dépôt lui-même, sinon l'espace courant ou un autre de ses worktrees.
-+        const here = this.activeSpace(), local = spaces().filter((sp) => !sp.machine && sp.folder);
++        const here = this.activeSpace(), local = spaces().filter((sp) => !sp.machine).map((sp) => ({ id: sp.id, folder: folderOf(sp) })).filter((sp) => sp.folder);
 +        for (const sp of local) if (!this.roots[sp.folder]) this.roots[sp.folder] = await repoRoot(sp.folder);
 +        const same = local.filter((sp) => this.roots[sp.folder] === job.root);
 +        const target = same.find((sp) => sp.folder === job.root) || same.find((sp) => sp.id === here?.id) || same[0];
@@ -273,7 +308,7 @@ index 10c0ae3..fb78055 100644
      });
    }
  
-@@ -217,7 +179,7 @@ export default class Jarvis extends View {
+@@ -217,7 +182,7 @@ export default class Jarvis extends View {
  
    // ---------- voice ----------
    speak(cx, text, force = false) {
@@ -282,7 +317,7 @@ index 10c0ae3..fb78055 100644
      const line = text.replace(/[`*_#]/g, "");
      this.speech = this.speech.then(() => exec("say", ["-v", VOICE, "-r", "190", line], { timeout: 120000 }).catch(() => null));
      cx.spawn(async () => { await this.speech; });
-@@ -413,7 +375,7 @@ export default class Jarvis extends View {
+@@ -413,7 +378,7 @@ export default class Jarvis extends View {
    core(s, wide) {
      const lines = [
        this.statLine("st-agents", s.blocked ? C.red : C.cyan, "Agents", s.working, s.agentsTotal ? `${s.agentsTotal} online · ${s.blocked} blocked` : "none online"),
@@ -291,7 +326,33 @@ index 10c0ae3..fb78055 100644
        this.statLine("st-prs", C.green, "My PRs", s.prsOpen, `${s.prsApproved} approved · ${s.prsFailing} failing`),
        this.statLine("st-reviews", C.violet, "Reviews", s.reviews, "waiting on you"),
      ];
-@@ -521,106 +483,63 @@ export default class Jarvis extends View {
+@@ -472,14 +437,9 @@ export default class Jarvis extends View {
+     const icons = (shared(ICONS) || {}).icons || {};
+     const mine = this.data?.github?.mine || [];
+     const max = Math.max(1, ...projects.map((p) => p.messages));
+-    // Each live agent counts once, toward the most specific repo its space sits in.
++    // Each live agent counts once, toward the most specific repo its terminal sits in.
+     const roots = (this.data?.activity?.projects || []).map((p) => p.root).filter(Boolean).sort((a, b) => b.length - a.length);
+-    const liveBy = {};
+-    for (const a of agents()) {
+-      const folder = spaces().find((s) => s.id === a.space)?.folder;
+-      const root = folder && roots.find((r) => folder === r || folder.startsWith(r + "/"));
+-      if (root) liveBy[root] = (liveBy[root] || 0) + 1;
+-    }
++    const liveBy = liveAgents(roots, this.roots);
+     const rows = projects.map((p) => {
+       const logo = p.root && icons[p.root];
+       const prs = mine.filter((x) => x.repo.split("/")[1]?.toLowerCase() === p.name.toLowerCase()).length;
+@@ -504,7 +464,7 @@ export default class Jarvis extends View {
+     const sc = this.scope();
+     const issues = this.issues();
+     if (j && !sc.all && !sc.binding?.jira) return this.section("sec-jira", "Jira", null,
+-      this.empty(sc.root === null && sc.space?.folder && !(sc.space.folder in this.roots) ? "Locating session…" : `No Jira board linked to ${sc.space?.name || "this session"}`));
++      this.empty(sc.locating ? "Locating session…" : `No Jira board linked to ${sc.space?.name || "this session"}`));
+     const byProject = {};
+     for (const i of issues) (byProject[i.project] ||= { new: 0, indeterminate: 0, done: 0 })[i.cat in { new: 1, indeterminate: 1, done: 1 } ? i.cat : "new"]++;
+     const max = Math.max(1, ...Object.values(byProject).map((p) => p.new + p.indeterminate + p.done));
+@@ -521,106 +481,63 @@ export default class Jarvis extends View {
      const rows = open.slice(0, wide ? 16 : 10).map((i) => this.ticketRow(i));
      return this.section("sec-jira", sc.all || !sc.binding?.jira ? "Jira · all boards" : `Jira · ${sc.binding.jira.project}`, j ? `${open.length} open` : "…",
        v_flex().gap(6).children(bars).child(legend)
@@ -435,7 +496,16 @@ index 10c0ae3..fb78055 100644
    }
  
    prsSection(wide) {
-@@ -639,7 +558,7 @@ export default class Jarvis extends View {
+@@ -628,7 +545,7 @@ export default class Jarvis extends View {
+     if (g && !g.ok) return this.section("sec-prs", "Pull requests", null, this.empty(g.error || "GitHub unavailable", C.red));
+     const sc = this.scope();
+     if (g && !sc.all && !sc.binding?.github) return this.section("sec-prs", "Pull requests", null,
+-      this.empty(`No GitHub repo linked to ${sc.space?.name || "this session"}`));
++      this.empty(sc.locating ? "Locating session…" : `No GitHub repo linked to ${sc.space?.name || "this session"}`));
+     const allMine = this.prs("mine"), allReviews = this.prs("reviews");
+     const row = (p, kind) => {
+       const ci = p.ci === "SUCCESS" ? [C.green, "✓"] : p.ci === "FAILURE" || p.ci === "ERROR" ? [C.red, "✕"] : p.ci ? [C.gold, "●"] : [C.dim, "–"];
+@@ -639,7 +556,7 @@ export default class Jarvis extends View {
        const line = h_flex().id(`pr-${pid}`).gap(8).items_center().px(6).py(4).rounded(5).cursor_pointer()
          .bg(isOpen ? C.panel2 : "#00000000").hover((s) => s.bg(C.panel2)).tooltip(`${p.repo}#${p.number}\n${p.title}`)
          .on_click((_e, cx) => {
@@ -444,7 +514,7 @@ index 10c0ae3..fb78055 100644
            this.launchError = null;
            cx.notify();
          })
-@@ -653,13 +572,14 @@ export default class Jarvis extends View {
+@@ -653,13 +570,14 @@ export default class Jarvis extends View {
            .border_color(isOpen ? C.cyan : C.line2).bg(isOpen ? C.cyan : "#00000000").text_size(9).text_color(isOpen ? C.bg : C.cyan)
            .when(busy, (el) => el.child(div().frames(["◐", "◓", "◑", "◒"], 120)))
            .when(!busy, (el) => el.child("▶")));
@@ -460,7 +530,7 @@ index 10c0ae3..fb78055 100644
          .child(this.label("Mine", C.green)).children(mine.length ? mine.map((p) => row(p, "m")) : [this.empty("Nothing open")])
          .child(div().h(4)).child(this.label("Awaiting your review", C.violet))
          .children(reviews.length ? reviews.map((p) => row(p, "r")) : [this.empty("Inbox zero")]));
-@@ -682,9 +602,9 @@ export default class Jarvis extends View {
+@@ -682,9 +600,9 @@ export default class Jarvis extends View {
          .child(div().flex_1())
          .when(this.loading, (el) => el.child(div().text_size(11).font_family(MONO).text_color(C.cyan).frames(["◐", "◓", "◑", "◒"], 120)))
          .child(this.swatches())
@@ -473,7 +543,16 @@ index 10c0ae3..fb78055 100644
          .child(this.iconButton("jv-refresh", "icon-refresh", "Rescan now", (_e, cx) => this.refresh(cx)))
          .child(this.view === "full"
            ? this.iconButton("jv-close", "icon-close", "Close", () => closeOverlay(props().overlay))
-@@ -753,11 +673,12 @@ export default class Jarvis extends View {
+@@ -704,7 +622,7 @@ export default class Jarvis extends View {
+       .border(1).border_color(active ? C.cyan : C.line).bg(active ? C.sel : "#00000000")
+       .hover((st) => st.border_color(C.cyanDim)).on_mouse_down("left", stop)
+       .on_click((e, cx) => { cx.stop_propagation(); action(e, cx); }).child(child);
+-    const tags = sc.binding ? [sc.binding.jira?.project, sc.binding.github && repoName(sc.binding.github.repo)].filter(Boolean).join(" · ") : sc.root === null ? "…" : "unlinked";
++    const tags = sc.binding ? [sc.binding.jira?.project, sc.binding.github && repoName(sc.binding.github.repo)].filter(Boolean).join(" · ") : sc.locating ? "…" : "unlinked";
+     return h_flex().px(14).pb(8).gap(6).items_center()
+       .child(tab("scope-space", !sc.all, h_flex().gap(5).items_center().min_w(0)
+         .when(!!logo, (el) => el.child(image(logo).size(12).rounded(2).flex_none()))
+@@ -753,10 +671,31 @@ export default class Jarvis extends View {
    }
  }
  
@@ -485,12 +564,31 @@ index 10c0ae3..fb78055 100644
 +async function openLink(url) {
 +  const error = await openUrl(url, hostWindow()?.platform);
 +  if (error) notify({ title: "Ouverture impossible", body: error, level: "error" });
- }
++}
 +
++// Adapté localement : le dossier du terminal affiché ; celui de l'espace est figé à sa création et peut être un autre dépôt.
++function folderOf(space) {
++  const f = focused();
++  if (f?.space === space.id && f.cwd) return f.cwd;
++  const tab = space.tabs.find((t) => t.active)?.id, shown = panes().filter((p) => p.tab === tab && p.cwd);
++  return (shown.find((p) => p.focused) || shown[0])?.cwd || space.folder;
++}
++function folderOfAgent(a) {
++  return panes().find((p) => p.pane === a.pane)?.cwd || spaces().find((s) => s.id === a.space)?.folder;
++}
++// known : dossier → dépôt principal, pour les worktrees placés hors du dépôt.
++function liveAgents(roots, known = {}) {
++  const live = {};
++  for (const a of agents()) {
++    const at = folderOfAgent(a), folder = known[at] || at;
++    const root = folder && roots.find((r) => folder === r || folder.startsWith(r + "/"));
++    if (root) live[root] = (live[root] || 0) + 1;
++  }
++  return live;
+ }
  async function repoRoot(folder) {
    try {
-     const r = await exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: folder, timeout: 10000 });
-@@ -765,9 +686,6 @@ async function repoRoot(folder) {
+@@ -765,9 +704,6 @@ async function repoRoot(folder) {
      return dir.endsWith("/.git") ? dir.slice(0, -5) : dir;
    } catch { return ""; }
  }
