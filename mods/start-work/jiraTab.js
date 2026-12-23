@@ -1,15 +1,34 @@
-// Jira tab: reads the repo's source from .config.json, fetches its tickets, saves a source typed once.
+// Third tab, Jira or Tâches: loads it. For Jira, reads the repo's source from .config.json, fetches its tickets,
+// saves a source typed once.
 import { readTextFile, writeTextFile, appHome } from "herdr";
 import { jiraSource, withSource } from "./jira.js";
-import { fetchTickets } from "./launch.js";
+import { fetchTickets, fetchTasks } from "./launch.js";
+import { repoWithoutJira, taskList } from "./tasks.js";
 
 // Hidden: Herdr reloads the mod when any other file of its folder is saved.
 const CONFIG = () => `${appHome()}/mods/start-work/.config.json`;
 const FIX = "À corriger dans mods/start-work/.config.json.";
 
 // True when .config.json has a source for the repo, or cannot be read (loadJira then shows why).
-export async function hasJiraSource(view) {
+async function hasJiraSource(view) {
   try { return Boolean(jiraSource(await readTextFile(CONFIG()), view.repo)); } catch { return true; }
+}
+
+// Tâches if the profile has no Jira, or if the repo has no Jira source and a readable remaining-work file with
+// a Features or Corrections section; Jira otherwise. A Jira source is not worth reading the file: it skips fetchTasks.
+// Tâches stays loading until issuesLoaded (null: nothing to wait for), as taskList needs the issues; Jira does not wait.
+export async function loadThird(view, noJiraProfile, issuesLoaded, on, cx) {
+  const skip = !noJiraProfile && await hasJiraSource(view);
+  const found = skip ? null : await fetchTasks(view.repo, on);
+  if (found && repoWithoutJira(noJiraProfile, found)) {
+    [view.third, view.lists.task] = ["task", null];
+    cx.notify();
+    await issuesLoaded;
+    view.lists.task = taskList(found, view.lists.issue);
+    return cx.notify();
+  }
+  view.third = "jira";
+  await loadJira(view, cx);
 }
 
 export async function loadJira(view, cx) {

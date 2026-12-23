@@ -66,7 +66,7 @@ const gitOk = (c, a) => (a[0] === "rev-parse" ? ok("/r\n") : ok("docs/reste-a-fa
 const ON = { cwd: "/r/sub", on: "vps" };
 let seen = [];
 reset((c, a, o) => { seen.push(o); return gitOk(c, a); }, { "/r/docs/reste-a-faire.md": "## Features\n1. **A** : a" });
-assert.deepEqual(await fetchTasks("o/r", ON), { tasks: [{ key: "t1", id: "1", title: "A", description: "**A** : a", meta: "", path: "docs/reste-a-faire.md" }] });
+assert.deepEqual(await fetchTasks("o/r", ON), { tasks: [{ key: "t1", id: "1", group: "features", section: "Features", issue: "", title: "A", description: "**A** : a", meta: "", path: "docs/reste-a-faire.md" }] });
 assert.deepEqual(fake.calls, [["git", "rev-parse", "--show-toplevel"], ["git", "ls-files", "-z"]]);
 assert.deepEqual(seen, [ON, { cwd: "/r", on: "vps" }]);
 assert.deepEqual(fake.reads, [["/r/docs/reste-a-faire.md", { on: "vps" }]]);

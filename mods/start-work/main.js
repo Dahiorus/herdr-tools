@@ -7,15 +7,15 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, ScrollHandle } from "gpui-base";
 import { focused, spaces, theme, props, closeOverlay, notify, window, home, readTextFile, checking } from "herdr";
-import { loadJira, saveJira, hasJiraSource } from "./jiraTab.js";
+import { loadJira, saveJira, loadThird } from "./jiraTab.js";
 import { profileAccount, noJira } from "./profile.js";
 import { matches } from "./filter.js";
-import { taskList, repoWithoutJira, taskName } from "./tasks.js";
-import { fetchGh, fetchTasks, originRepo, openItem, assess, takeTicket } from "./launch.js";
+import { taskName } from "./tasks.js";
+import { fetchGh, originRepo, openItem, assess, takeTicket } from "./launch.js";
 import { launchAgent } from "./actions.js";
 import { agentTask, footerText, launchKind, startLabel } from "./start.js";
 import { listIndex } from "./github.js";
-import { listRow, listBody, header, filterBox, footer, descriptionPanel, nextTab, groupedRows, tabList } from "./rows.js";
+import { listRow, idWidth, listBody, header, filterBox, footer, descriptionPanel, nextTab, groupedRows, tabList } from "./rows.js";
 
 const PROFILES = () => `${home()}/.claude/profiles.json`;
 export default class StartWork extends View {
@@ -59,22 +59,10 @@ export default class StartWork extends View {
       [account, noJiraProfile] = [profileAccount(text, owner), noJira(text, owner)];
     } catch (e) {
       this.lists.pr = this.lists.issue = { error: `${PROFILES()} illisible : ${e.message}` };
-      return this.loadThird(false, on, cx);
+      return loadThird(this, false, null, on, cx);
     }
-    await Promise.all([this.loadGh("pr", account, on, cx), this.loadGh("issue", account, on, cx), this.loadThird(noJiraProfile, on, cx)]);
-  }
-
-  // Tâches if the profile has no Jira, or if the repo has no Jira source and a readable remaining-work file with
-  // a Features section; Jira otherwise. A Jira source is not worth reading the file: it skips fetchTasks.
-  async loadThird(noJiraProfile, on, cx) {
-    const skip = !noJiraProfile && await hasJiraSource(this);
-    const found = skip ? null : await fetchTasks(this.repo, on);
-    if (found && repoWithoutJira(noJiraProfile, found)) {
-      [this.third, this.lists.task] = ["task", taskList(found)];
-      return cx.notify();
-    }
-    this.third = "jira";
-    await loadJira(this, cx);
+    const issuesLoaded = this.loadGh("issue", account, on, cx);
+    await Promise.all([this.loadGh("pr", account, on, cx), issuesLoaded, loadThird(this, noJiraProfile, issuesLoaded, on, cx)]);
   }
 
   tabs() { return tabList(this.third); }
@@ -155,7 +143,7 @@ export default class StartWork extends View {
     return listRow(i, this.tab, n === this.at, t, (_e, cx) => this.rowClick(i, n, cx), {
       label, shown: Boolean(label) && (n === this.at || this.hovered === key), busy: jira && this.busy === key, onStart: (cx) => { this.input.focus(); this.start(i, cx); }, // its click stops before the root's
       onHover: (h, cx) => { this.hovered = h ? key : (this.hovered === key ? null : this.hovered); cx.notify(); },
-    });
+    }, idWidth(this.tab, this.lists[this.tab]));
   }
 
   escape(cx) {

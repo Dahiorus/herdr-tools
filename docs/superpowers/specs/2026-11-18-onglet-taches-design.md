@@ -1,5 +1,7 @@
 # Onglet Tâches de Start work
 
+Mise à jour par `2026-12-23-taches-corrections-design.md` : la section Corrections donne aussi des tâches.
+
 ## 1. Demande initiale
 
 > « pour les projets qui n'ont pas de Jira (comme GECCO, MtgCollection), en général les projets du profile "perso",
@@ -18,11 +20,15 @@ Termes du glossaire (`docs/domaine.md`, contexte Start work, complété par l'an
   l'onglet Jira.
 - **Reste à faire** : le fichier versionné du repo tenu par la skill `/todo` (`docs/reste-a-faire.md`, casse
   variable). Start work le lit et ne l'écrit jamais.
-- **Tâche** : point ouvert du reste à faire, ni rayé (`~~…~~`) ni coché (`[x]`).
+- **Tâche** : point ouvert du reste à faire, de la section Features, ou de la section Corrections sauf si l'onglet Issues
+  liste l'issue qu'il cite juste après son titre (il se suit alors là) : ni rayé (ligne qui commence par `~~`, même suivie
+  de texte non rayé) ni coché (`[x]`).
 - **Numéro de tâche** : le numéro du point dans le fichier (« 9. »), jamais recalculé.
 - **Identifiant de tâche** : ce qui désigne une tâche dans la liste : son numéro de tâche, sinon le `#n` de l'issue
   citée juste après son titre ; peut manquer.
-- **Section** : la rubrique `##` du fichier où se range la tâche (Features, Corrections…). Seule Features est listée.
+- **Section** : rubrique du reste à faire où se range un point (Features, Corrections, Vérifications non faites…) ; seules
+  Features et Corrections donnent des tâches, et la section décide de la skill lancée : `/feature` pour Features, `/bugfix`
+  pour Corrections.
 - **Description du besoin** : le texte de la tâche, affiché à droite de la liste pour la tâche sélectionnée.
 
 ## Comportement
@@ -38,13 +44,13 @@ Un repo est **sans Jira** dans l'un de ces deux cas (décidé en relecture : « 
   que soit son profil (y compris sans profil).
 
 
-Le second cas exige une section Features dans le fichier (décidé en relecture) : le fichier est lu de toute façon pour
-choisir l'onglet, et un fichier sans Features (comme `documentation/todo.md` de `softwarevidal/dsi-docs`, une liste
-d'idées) n'a rien à lister ; ce repo garde l'onglet Jira.
+Le second cas exige une section Features ou Corrections dans le fichier (décidé en relecture) : le fichier est lu de toute
+façon pour choisir l'onglet, et un fichier sans aucune des deux (comme `documentation/todo.md` de
+`softwarevidal/dsi-docs`, une liste d'idées) n'a rien à lister ; ce repo garde l'onglet Jira.
 
 Dans le doute, l'onglet Jira (décidé en relecture) : plusieurs fichiers, `git` ou la lecture en échec, `originRepo` en
 erreur (aucun terminal, remote hors GitHub) laissent l'onglet Jira et son comportement actuel, sauf profil sans Jira.
-Pendant le chargement, l'en-tête ne montre que « PR · Issues » : aucun libellé ne change sous les yeux, et un repo avec
+Jusqu'à la lecture du reste à faire, l'en-tête ne montre que « PR · Issues » : aucun libellé ne change sous les yeux, et un repo avec
 Jira ne perd jamais son onglet sur une erreur passagère.
 
 Les onglets deviennent alors « PR · Issues · Tâches » ; `Tab` les parcourt dans cet ordre. Sinon rien ne change : un
@@ -62,11 +68,12 @@ suivis par git dont le nom est `reste-a-faire.md` ou `todo.md`, sans tenir compt
 racine du repo). Plusieurs : celui dont le chemin commence par `docs/`. Plusieurs sous `docs/`, ou plusieurs ailleurs sans aucun
 sous `docs/` : erreur qui les liste.
 
-Seule la section **Features** est listée (décidé en relecture) : la section `##` dont le titre commence par
-« Feature », sans tenir compte de la casse. Les corrections ont leur issue GitHub (onglet Issues) ; les autres
-sections (Corrections, Vérifications non faites, Décisions…) restent accessibles par `/todo`.
+Deux groupes sont listés, **Features** puis **Corrections** : les sections `##` dont le titre commence par « Feature », et
+celles dont le titre commence par « Correction », sans tenir compte de la casse. Un point de Corrections est caché si
+l'onglet Issues liste l'issue qu'il cite juste après son titre : il se suit là. Les autres sections (Vérifications non
+faites, Décisions…) restent accessibles par `/todo`.
 
-Chaque tâche est une ligne de liste de cette section : un point numéroté (`12. …`) ou une puce (`- …`) en début de
+Chaque tâche est une ligne de liste de ces sections : un point numéroté (`12. …`) ou une puce (`- …`) en début de
 ligne, suivi de ses lignes de suite indentées. Les lignes d'un bloc de code délimité par ``` ne sont ni titres ni
 tâches : elles restent dans la description de la tâche en cours, indentées ou non. Une ligne qui commence par `~~` ou `[x]` (après le numéro ou la puce)
 est faite et n'est pas listée, même suivie d'un commentaire hors rature (`~~…~~ (PR #135) Caduc : …`). Une case non
@@ -118,16 +125,19 @@ tâche :
 1. ouvre un nouvel onglet Herdr dans l'espace du terminal focalisé, dans son dossier, nommé d'après le titre de la
    tâche (coupé à 30 caractères) ;
 2. y démarre `claude` avec la première demande
-   `/feature <texte complet de la tâche sur une ligne> (<chemin du reste à faire depuis la racine du repo>, point <numéro>)` (`issue #<n>` pour un `#n`), par exemple
-   `/feature **Duels en concours Campagne** : les tableaux … (docs/reste-a-faire.md, point 1)` ; sans identifiant,
-   la parenthèse ne garde que le chemin (décidé en relecture : l'agent a le besoin entier et peut relire le point) ;
+   `/feature` (Features) ou `/bugfix` (Corrections), puis
+   `<texte complet de la tâche sur une ligne> (<chemin du reste à faire depuis la racine du repo>, section <titre exact>, point <numéro>)`
+   (`issue #<n>` pour un `#n`), par exemple
+   `/feature **Duels en concours Campagne** : les tableaux … (docs/reste-a-faire.md, section Features, point 1)` ; sans
+   identifiant, la parenthèse garde le chemin et la section (décidé en relecture : l'agent a le besoin entier et peut
+   relire le point) ;
 
    Pour un `#n`, la parenthèse dit `issue #42` au lieu de `point #42` (décidé en relecture) : l'agent sait qu'il peut
    lire l'issue avec `gh`, et « point » reste réservé au numéro de tâche.
 
 3. ferme le dialogue.
 
-Toujours `/feature` : seule la section Features est listée. Pas de prise en charge : le reste à faire n'est pas
+La skill dépend de la section : `/feature` pour Features, `/bugfix` pour Corrections. Pas de prise en charge : le reste à faire n'est pas
 modifié, et la tâche reste listée (on peut la lancer deux fois). Échec de `tab.new` : toast « Agent non lancé » avec
 l'erreur, dialogue ouvert, comme pour une issue.
 
@@ -146,7 +156,7 @@ Elles ne concernent que le profil sans Jira (dans le second cas, une erreur lais
 | aucun reste à faire suivi par git | « Pas de reste à faire dans owner/repo. `/todo add` le crée dans docs/reste-a-faire.md. » |
 | plusieurs dans `docs/`, ou plusieurs hors de `docs/` sans aucun dans `docs/` | « Plusieurs reste à faire : a/todo.md, b/TODO.md. Garde-en un seul, ou mets-le dans docs/. » |
 | `git` ou la lecture échoue | « Reste à faire illisible : <première ligne de l'erreur> » |
-| fichier sans tâche ouverte, ou sans section Features | « Rien d'ouvert » (message actuel d'une liste vide) |
+| fichier sans tâche ouverte, ou sans section Features ni Corrections | « Rien d'ouvert » (message actuel d'une liste vide) |
 
 ## 2. Portée de chaque règle
 
@@ -162,9 +172,9 @@ Elles ne concernent que le profil sans Jira (dans le second cas, une erreur lais
 | `main.js` `open` | un élément sans `url` (tâche) n'ouvre rien ; autres onglets inchangés |
 | `main.js` `launch`, `start`, `hovered`, `busy` | clé interne de l'élément (`key ?? id`) ; nom d'onglet : le titre coupé pour une tâche, l'id sinon (inchangé) |
 | `rows.js` | nouveau panneau de description (`descriptionPanel`) ; `listRow` : les ids d'éléments, le survol et le lancement en cours utilisent la clé interne (`i.key ?? i.id` : PR, issues et tickets inchangés), `meta` vide pour une tâche ; `header` inchangé (lit les onglets reçus) |
-| nouveau `tasks.js` (pur, testé par `tasks.test.js`) | `remainingWorkFile(paths)` (choix du fichier ou erreur), `parseTasks(markdown)` (tâches ouvertes de la section Features : clé, identifiant, titre, description) |
+| nouveau `tasks.js` (pur, testé par `tasks.test.js`) | `remainingWorkFile(paths)` (choix du fichier ou erreur), `parseTasks(markdown)` (tâches ouvertes des sections Features et Corrections : clé, identifiant, titre, description, groupe, section, issue) |
 | `launch.js` | `fetchTasks(on)` : racine du repo (`git rev-parse --show-toplevel`), `git ls-files`, puis `readTextFile(path, {on: machine})` ; `launchAgent` reçoit le nom d'onglet |
-| `start.js` `agentTask` | cas `task` : `/feature <texte> (<chemin>, point <numéro>)`, `issue #<n>` pour un `#n` ; `issue` et `jira` inchangés |
+| `start.js` `agentTask` | cas `task` : `/feature` ou `/bugfix` selon la section, puis `<texte> (<chemin>, section <titre>, point <numéro>)`, `issue #<n>` pour un `#n` ; `issue` et `jira` inchangés |
 | `start.js` `footerText` | onglet `task` : « Ctrl+Entrée lancer le travail » ; `pr`, `issue`, `jira` inchangés |
 | `filter.js` `matches` | inchangé (id, titre, meta, tag) |
 | `mod.json` `overlay.width` | 960 au lieu de 720 |
@@ -188,15 +198,17 @@ son format n'est pas vérifié.
 - Repo d'un owner vidal avec une source Jira : onglets « PR · Issues · Jira », comportement actuel.
 - Repo d'un owner vidal sans source Jira, avec un reste à faire : onglet Tâches ; sans reste à faire : onglet Jira et
   sa saisie de source.
-- Repo vidal sans source Jira dont le reste à faire n'a pas de section Features (dsi-docs), ou avec deux fichiers hors
+- Repo vidal sans source Jira dont le reste à faire n'a ni section Features ni Corrections (dsi-docs), ou avec deux fichiers hors
   `docs/`, ou dont la lecture échoue : onglet Jira et sa saisie de source.
-- Pendant le chargement : l'en-tête montre « PR · Issues » seulement.
-- Repo sans profil, sans source Jira : onglet Tâches s'il a un reste à faire avec une section Features, onglet Jira sinon. `profiles.json`
+- Jusqu'à la lecture du reste à faire : l'en-tête montre « PR · Issues » seulement. Ensuite l'onglet Tâches paraît, avec
+  « Chargement… » tant que les issues n'ont pas répondu (`2026-12-23-taches-corrections-design.md`).
+- Repo sans profil, sans source Jira : onglet Tâches s'il a un reste à faire avec une section Features ou Corrections, onglet Jira sinon. `profiles.json`
   illisible : même règle, avec l'erreur actuelle sur PR et Issues.
 - Repo perso sans reste à faire : onglet Tâches avec « Pas de reste à faire dans owner/repo… ».
 - `.config.json` illisible, repo vidal : onglet Jira avec l'erreur actuelle.
 - Le fichier de GECCO : chaque point numéroté non rayé de la section Features est listé, avec son identifiant et son
-  titre ; aucun point de Corrections, Vérifications non faites ni Décisions n'est listé.
+  titre ; un point de Corrections l'est aussi, sauf si l'onglet Issues liste l'issue qu'il cite ; aucun point de
+  Vérifications non faites ni Décisions n'est listé.
 - Un point sur plusieurs lignes : la description contient toutes ses lignes de suite, sous-listes comprises.
 - Un point sans gras : titre = début du texte jusqu'au premier « : ».
 - Une puce de Features « **Titre** (#42, …) : … » : identifiant `#42` ; « **Titre** : … (PR #131) » : pas d'identifiant.
@@ -204,7 +216,7 @@ son format n'est pas vérifié.
 - Filtre « campagne » : seules les tâches dont l'identifiant ou le titre contient « campagne » restent ; la
   description suit la tâche sélectionnée de la liste filtrée.
 - Aucun fichier ; deux fichiers hors `docs/` ; deux fichiers dans `docs/` ; `docs/reste-a-faire.md` et
-  `notes/todo.md` (celui de `docs/` est pris) ; lecture en échec ; fichier sans section Features : messages de la
+  `notes/todo.md` (celui de `docs/` est pris) ; lecture en échec ; fichier sans section Features ni Corrections : messages de la
   table Erreurs.
 - Terminal sur une autre machine : `git` et la lecture se font sur cette machine.
 - Deux puces sans identifiant : survoler l'une ne montre « Lancer » que sur elle (P2) et la clé de ligne est unique ;
@@ -212,7 +224,7 @@ son format n'est pas vérifié.
 - `Entrée` sur une tâche : rien (pas de navigateur, pas d'agent).
 - Titre « **`assets/print/scorecards-pdf.js` au-delà de 200 lignes** » : affiché sans backticks.
 - Cas combinés : un point rayé suivi d'un commentaire hors rature (`~~…~~ (PR #135) Caduc : …`) n'est pas listé ; un
-  point coché `[x]` de Features n'est pas listé ; une puce non rayée de Corrections n'est pas listée ; un point de
+  point coché `[x]` de Features n'est pas listé ; une puce non rayée de Corrections est listée, sauf si l'onglet Issues liste l'issue qu'elle cite ; un point de
   Features après une section Corrections (sections dans un autre ordre) est listé ; filtre sans résultat → pas de
   panneau ; profil sans Jira **et** source Jira dans `.config.json` → onglet Tâches (le profil l'emporte).
 
@@ -222,10 +234,10 @@ est masqué.
 **P2 — Lancer le travail sur une tâche**
 
 - Lancer sur la tâche 1 de GECCO : onglet Herdr nommé « Duels en concours Campagne », `claude` avec
-  `/feature **Duels en concours Campagne** : les tableaux … (docs/reste-a-faire.md, point 1)` sur une ligne ; le
+  `/feature **Duels en concours Campagne** : les tableaux … (docs/reste-a-faire.md, section Features, point 1)` sur une ligne ; le
   dialogue se ferme ; le reste à faire n'est pas modifié.
 - Titre de plus de 30 caractères : nom d'onglet coupé à 30.
-- Tâche sans identifiant : la parenthèse ne garde que le chemin.
+- Tâche sans identifiant : la parenthèse garde le chemin et la section.
 - `tab.new` en erreur : toast « Agent non lancé », dialogue ouvert, liste inchangée.
 - Lancer sur une issue après ce changement : toujours `/bugfix <url>`, onglet nommé `#12`.
 - Pendant un lancement : Entrée, Échap, `×`, clic sur une ligne et second Lancer ignorés (garde actuelle).
@@ -242,7 +254,7 @@ Jira ; `Tab` depuis Jira revient à PR et `Shift+Tab` depuis PR va à Jira. Vert
 ## 6. Origine
 
 Demande nouvelle de l'utilisateur, après `db40ab0` (lancer le travail). Hors périmètre : écrire dans le reste à faire
-(marquer une tâche lancée, la rayer), lister les autres sections (Corrections, Vérifications non faites : décidé en relecture), relire le fichier quand il change pendant que le dialogue est ouvert, garder
+(marquer une tâche lancée, la rayer), lister les autres sections (Vérifications non faites : décidé en relecture), relire le fichier quand il change pendant que le dialogue est ouvert, garder
 l'onglet Jira à côté de Tâches, un reste à faire dans un repo avec Jira, lancer dans un worktree.
 
 ## 7. Dette du code touché
