@@ -11,8 +11,9 @@ import { loadJira, saveJira, loadThird, showTasks, startTicket, takeOver } from 
 import { profileAccount, noJira } from "./profile.js";
 import { matches } from "./filter.js";
 import { isoDay } from "./tasks.js";
-import { agentTab, fetchGh, markTask, originRepo, openItem } from "./launch.js";
+import { agentTab, markTask, originRepo, openItem } from "./launch.js";
 import { launchAgent } from "./actions.js";
+import { loadGh, startRefresh } from "./refresh.js";
 import { footerText, launchKind, startLabel } from "./start.js";
 import { listIndex } from "./github.js";
 import { listRow, idWidth, listBody, header, filterBox, footer, descriptionPanel, nextTab, groupedRows, tabList } from "./rows.js";
@@ -23,6 +24,7 @@ export default class StartWork extends View {
   init(_props, cx) {
     this.tab = "pr";
     this.third = null; // null while loading, then "jira" or "task"
+    this.source = null; // Jira source, set by loadJira
     this.lists = { pr: null, issue: null }; // null: loading; {error} or [items]
     this.at = 0; this.filter = "";
     // busy: id of the item being launched or marked; hovered: id of the row under the pointer; confirming: {item, mine}
@@ -62,12 +64,12 @@ export default class StartWork extends View {
       this.lists.pr = this.lists.issue = { error: `${PROFILES()} illisible : ${e.message}` };
       return loadThird(this, false, null, on, cx);
     }
-    const issuesLoaded = this.loadGh("issue", account, on, cx);
-    await Promise.all([this.loadGh("pr", account, on, cx), issuesLoaded, loadThird(this, noJiraProfile, issuesLoaded, on, cx)]);
+    const issuesLoaded = loadGh(this, "issue", account, on, PROFILES(), cx);
+    await Promise.all([loadGh(this, "pr", account, on, PROFILES(), cx), issuesLoaded, loadThird(this, noJiraProfile, issuesLoaded, on, cx)]);
+    startRefresh(this, account, on, PROFILES(), cx);
   }
 
   tabs() { return tabList(this.third); }
-  async loadGh(kind, account, on, cx) { this.lists[kind] = await fetchGh(kind, this.repo, account, on, PROFILES()); cx.notify(); }
 
   items() {
     const l = this.lists[this.tab];

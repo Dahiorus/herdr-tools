@@ -754,7 +754,7 @@ for (const [md, list, title, why] of [
   refresh(cx); await cx.settle();
   assert.deepEqual(fake.reads, [[REMAINING, { on: "vps" }], [REMAINING, { on: "vps" }]]);
 }
-{ const { cx } = await loaded({ [PROFILES]: WITH_JIRA, [CONFIG]: SRC }); assert.deepEqual(cx.timers, []); } // Jira tab: no timer
+{ const { cx } = await loaded({ [PROFILES]: WITH_JIRA, [CONFIG]: SRC }); assert.deepEqual(cx.timers.map(([ms]) => ms), [120000]); } // Jira tab: no timer for the tasks
 { // hidden window, then a launch or a mark running: nothing read; then it resumes
   const { w, cx } = await taskTab();
   const reads = async () => { const n = fake.calls.length; refresh(cx); await cx.settle(); return fake.calls.length > n; };

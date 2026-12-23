@@ -110,7 +110,7 @@ assert.ok(fake.calls.some((c) => c[0] === "sh" && c[4] === "me" && c.slice(5).jo
 }
 const LIST = (extra) => ["gh", "pr", "list", "--repo", "o/r", "--json", "number,title,author,url,isDraft,reviews", "--limit", "50", ...extra];
 const raw = (number, login) => ({ number, title: `T${number}`, author: { login }, url: `u${number}`, isDraft: false, reviews: [] });
-const GRAPHQL = ["gh", "api", "graphql", "-f", `query=${THREADS_QUERY}`, "-f", "q=repo:o/r is:pr is:open author:@me"];
+const GRAPHQL = ["gh", "api", "graphql", "-f", `query=${THREADS_QUERY}`, "-f", "q=repo:o/r is:pr is:open author:@me", "-F", "n=1"];
 const isGraphql = (a) => a[0] === "api" && a[1] === "graphql";
 const threads = (n) => ({ data: { viewer: { login: "me" }, search: { nodes: [{ number: n, reviewThreads: { nodes: [{ isResolved: false, all: { totalCount: 1 }, first: { nodes: [{ author: { __typename: "User" } }] }, last: { nodes: [{ author: { login: "alice" } }] } }] } }] } } });
 const prs = (a) => ok(JSON.stringify(a.includes("--author") ? [raw(7, "me")] : [raw(5, "bob")]));
@@ -216,6 +216,14 @@ const OLD = "## Features\n1. **A** : a\n", NOW = "## Features\n1. **Neuf** : n\n
   assert.deepEqual(await refused(null, null), { error: "La tâche a changé dans le fichier." });
   assert.deepEqual(await refused(new Error("permission refusée\nligne 2"), null), { error: "permission refusée" });
   assert.deepEqual(await refused(OLD, null, new Error("file changed")), { error: "file changed" });
+}
+
+{ // the threads query asks for as many PRs as I have, after their list; none of mine: not sent, no toast
+  const asked = () => fake.calls.filter((c) => c.includes("graphql")).map((c) => c.at(-1));
+  reset((_c, a) => (isGraphql(a) ? ok(JSON.stringify(threads(7))) : a.includes("--author") ? ok(JSON.stringify([raw(7, "me"), raw(8, "me"), raw(9, "me")])) : ok("[]")));
+  await fetchGh("pr", "o/r", undefined, {}, "/p.json"); assert.deepEqual(asked(), ["n=3"]);
+  reset(() => ok("[]"));
+  await fetchGh("pr", "o/r", undefined, {}, "/p.json"); assert.deepEqual([asked(), fake.toasts], [[], []]);
 }
 
 console.log("launch ok");

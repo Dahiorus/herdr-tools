@@ -1,10 +1,11 @@
 # Recette d'un mod
 
 Sans navigateur : `herdr-app do mod.open --name <mod>`, attendre le chargement avec `timeout 6 tail -f /dev/null`
-(le `sleep` au premier plan est bloqué), `herdr-app shot`, puis `herdr-app do overlay.close` sans `--id`
-(avec, la commande peut répondre ok sans rien fermer) et vérifier la fermeture par `herdr-app status`.
+(le `sleep` au premier plan est bloqué), `herdr-app shot`, puis relancer le même `mod.open` (bascule : le second appel
+ferme ; `overlay.close`, avec ou sans `--id`, peut répondre ok sans rien fermer) et vérifier par `herdr-app status`.
 
-- `mod.open` prend le terminal focalisé : vérifier son dossier avec `herdr-app status` et `herdr-app ls` avant d'ouvrir.
+- `mod.open` prend le terminal focalisé, parfois celui où l'utilisateur écrit : `herdr-app do space.select --id <id>`
+  d'abord, puis vérifier le dépôt sur la capture (le dossier donné par `herdr-app ls` peut être faux).
 - Le WARN « stranded script tasks (… cx.timer.after) » de `herdr-app check` vient de la minuterie de focus de 600 ms
   lancée dans `init` (`mods/start-work/main.js`) : ce n'est pas une régression.
 
